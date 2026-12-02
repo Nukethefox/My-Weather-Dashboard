@@ -13,6 +13,50 @@
     <a href="predicciones.html" class="nav-btn">Predicciones (deterministas)</a>
     <a href="aviation.html" class="nav-btn">Predicciones aeronáuticas</a>
   </nav>
+
+  <section class="content-container">
+    <section class="obs-section-map">
+    <div class="radar-container">
+      <div class="radar-controls">
+        <span class="radar-title">Radar de precipitación</span>
+        <select id="radar-animation-speed-select" aria-label="Velocidad de animación del radar">
+          <option value="1000">Lenta</option>
+          <option value="650">Media</option>
+          <option value="400" selected>Rápida</option>
+        </select>
+        <span id="radar-timestamp">Cargando...</span>
+        <div class="radar-buttons">
+          <button id="radar-prev-btn">‹</button>
+          <button id="radar-play-btn">▶</button>
+          <button id="radar-next-btn">›</button>
+        </div>
+        <label class="clouds-toggle">
+          <input type="checkbox" id="clouds-checkbox">
+          <span>Nubes (NASA)</span>
+        </label>
+      </div>
+      <p class="radar-keyboard-help" style="text-align: center;">Usa [←][→] para retroceder/avanzar 10 minutos, y [Espacio] para reproducir/pausar.</p>
+      <div id="radar-map"></div>
+      <div class="radar-legend" aria-label="Leyenda de intensidad de lluvia">
+        <div class="radar-legend-title">Reflectividad del radar <span>(transiciones de color en dBZ)</span></div>
+        <div class="radar-legend-ranges">
+          <div class="radar-legend-row"><span class="radar-legend-swatch legend-light-blue"></span><span>Azul claro: 15 dBZ (0.3 mm/h)</span></div>
+          <div class="radar-legend-row"><span class="radar-legend-swatch legend-blue"></span><span>Azul: 27,5 dBZ (1.5 mm/h)</span></div>
+          <div class="radar-legend-row"><span class="radar-legend-swatch legend-green"></span><span>Verde: 32,5 dBZ (3 mm/h)</span></div>
+          <div class="radar-legend-row"><span class="radar-legend-swatch legend-yellow"></span><span>Amarillo: 40,75 dBZ (12 mm/h)</span></div>
+          <div class="radar-legend-row"><span class="radar-legend-swatch legend-red"></span><span>Rojo: 45,3 dBZ (23 mm/h)</span></div>
+          <div class="radar-legend-row"><span class="radar-legend-swatch legend-pink"></span><span>Rosa: 50,2 dBZ (48 mm/h)</span></div>
+          <div class="radar-legend-row"><span class="radar-legend-swatch legend-white"></span><span>Blanco: +55 dBZ (+100 mm/h)</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</section>
+
+
+
+
+
   <main class="content-container-2">
     <section class="obs-section">
       <div class="control-panel">
@@ -75,44 +119,7 @@
       </div>
     </section>
   </main>
-  <section class="content-container">
-  <section class="obs-section">
-    <div class="radar-container">
-      <div class="radar-controls">
-        <span class="radar-title">Radar de precipitación</span>
-        <select id="radar-animation-speed-select" aria-label="Velocidad de animación del radar">
-          <option value="1000">Lenta</option>
-          <option value="650">Media</option>
-          <option value="400" selected>Rápida</option>
-        </select>
-        <span id="radar-timestamp">Cargando...</span>
-        <div class="radar-buttons">
-          <button id="radar-prev-btn">‹</button>
-          <button id="radar-play-btn">▶</button>
-          <button id="radar-next-btn">›</button>
-        </div>
-        <label class="clouds-toggle">
-          <input type="checkbox" id="clouds-checkbox">
-          <span>Nubes (NASA)</span>
-        </label>
-      </div>
-      <p class="radar-keyboard-help" style="text-align: center;">Usa [←][→] para retroceder/avanzar 10 minutos, y [Espacio] para reproducir/pausar.</p>
-      <div id="radar-map"></div>
-      <div class="radar-legend" aria-label="Leyenda de intensidad de lluvia">
-        <div class="radar-legend-title">Reflectividad del radar <span>(transiciones de color en dBZ)</span></div>
-        <div class="radar-legend-ranges">
-          <div class="radar-legend-row"><span class="radar-legend-swatch legend-light-blue"></span><span>Azul claro: 15 dBZ (0.3 mm/h)</span></div>
-          <div class="radar-legend-row"><span class="radar-legend-swatch legend-blue"></span><span>Azul: 27,5 dBZ (1.5 mm/h)</span></div>
-          <div class="radar-legend-row"><span class="radar-legend-swatch legend-green"></span><span>Verde: 32,5 dBZ (3 mm/h)</span></div>
-          <div class="radar-legend-row"><span class="radar-legend-swatch legend-yellow"></span><span>Amarillo: 40,75 dBZ (12 mm/h)</span></div>
-          <div class="radar-legend-row"><span class="radar-legend-swatch legend-red"></span><span>Rojo: 45,3 dBZ (23 mm/h)</span></div>
-          <div class="radar-legend-row"><span class="radar-legend-swatch legend-pink"></span><span>Rosa: 50,2 dBZ (48 mm/h)</span></div>
-          <div class="radar-legend-row"><span class="radar-legend-swatch legend-white"></span><span>Blanco: +55 dBZ (+100 mm/h)</span></div>
-        </div>
-      </div>
-    </div>
-  </section>
-</section>
+  
 <section class="content-container">
   <section class="obs-section">
     <iframe style="border-radius: 8px; height: calc(100vh - 200px);" width="100%" src="https://maps.blitzortung.org/en/?MapStyle=1&LightningRange=11#5.43/40.485/-3.546" frameborder="0"></iframe>
@@ -127,7 +134,6 @@
     <button class="external-link-button" onclick="window.open('https://meteologix.com/es/radar-hd/spain', '_blank')">Radar Meteologix</button>
     <button class="external-link-button" onclick="window.open('https://www.meteoclimatic.net/index', '_blank')">Meteoclimatic (red de estaciones)</button>
     <button class="external-link-button" onclick="window.open('https://www.wunderground.com/wundermap?weather-stations=temperature-wind', '_blank')">Wunderground (red de estaciones)</button>
-    <button class="external-link-button" onclick="window.open('https://www.aemet.es/es/eltiempo/prediccion/avisos', '_blank')">Avisos AEMET</button>
   </section>
 </section>
   <footer class="main-footer">
