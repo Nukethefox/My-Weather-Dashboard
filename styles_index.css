@@ -482,15 +482,17 @@ input[type="datetime-local"]:focus {
   word-break: break-all;
 }
 
-.radar-container {
+.realtime-map-container {
   width: 100%;
   border-radius: 8px;
   border: 1px solid #3d3808;
   overflow: hidden;
 }
 
-.radar-controls {
+.realtime-map-controls {
   display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
   align-items: center;
   justify-content: space-between;
   padding: 0.75rem 1rem;
@@ -498,7 +500,7 @@ input[type="datetime-local"]:focus {
   border-bottom: none;
 }
 
-.radar-title {
+.realtime-map-title {
   font-weight: 600;
   color: #cacaca;
   font-size: 0.95rem;
@@ -526,12 +528,12 @@ input[type="datetime-local"]:focus {
   background: #ffc615;
 }
 
-.radar-buttons {
+.realtime-map-buttons {
   display: flex;
   gap: 0.5rem;
 }
 
-.radar-buttons button {
+.realtime-map-buttons button {
   width: 34px;
   height: 34px;
   font-size: 0.95rem;
@@ -541,11 +543,11 @@ input[type="datetime-local"]:focus {
   transition: background-color 0.2s, border-color 0.2s;
 }
 
-.radar-buttons button:hover {
+.realtime-map-buttons button:hover {
   background-color: #ffc615;
 }
 
-.radar-keyboard-help {
+.realtime-map-keyboard-help {
   margin: 0;
   padding: 0.45rem 1rem;
   border-bottom: 1px solid #3d3808;
@@ -565,7 +567,7 @@ input[type="datetime-local"]:focus {
   filter: grayscale(100%) invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%) !important;
 }
 
-.clouds-toggle {
+.realtime-map-airports-toggle {
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -575,37 +577,267 @@ input[type="datetime-local"]:focus {
   user-select: none;
 }
 
-.clouds-toggle input {
+.realtime-map-airports-toggle input {
   cursor: pointer;
   accent-color: #ef7f1a;
 }
 
-.radar-legend {
+.realtime-map-station-select,
+.realtime-map-overlay-select {
+  min-height: 34px;
+  padding: 0 30px 0 10px;
+  border: none;
+  border-radius: 8px;
+  background: #ef7f1a;
+  color: #000000;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.realtime-map-station-select:focus,
+.realtime-map-overlay-select:focus {
+  background: #ffc615;
+}
+
+.realtime-map-buttons button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  background-color: #6b6b6b;
+}
+
+.realtime-map-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 0.4rem 1rem;
+  background: #1a130f;
+  border-bottom: 1px solid #3d3808;
+  color: #cacaca;
+  font-size: 0.8rem;
+}
+
+.realtime-map-status[hidden] {
+  display: none;
+}
+
+.realtime-map-status button {
+  padding: 2px 10px;
+  border: none;
+  border-radius: 6px;
+  background: #ef7f1a;
+  color: #000000;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.realtime-map-status button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Capas de estaciones y aeropuertos */
+.leaflet-marker-icon.station-dot-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #18181b;
+  border: 1.5px solid #38bdf8;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.station-hover-title { font-weight: 700; }
+
+.leaflet-container .leaflet-tooltip {
+  background: #1a130f;
+  color: #f4f4f5;
+  border: 1px solid #3d3808;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+}
+.leaflet-container .leaflet-tooltip-top:before { border-top-color: #3f3f46; }
+.leaflet-container .leaflet-tooltip-bottom:before { border-bottom-color: #3f3f46; }
+.leaflet-container .leaflet-tooltip-left:before { border-left-color: #3f3f46; }
+.leaflet-container .leaflet-tooltip-right:before { border-right-color: #3f3f46; }
+
+.leaflet-container .leaflet-popup-content-wrapper,
+.leaflet-container .leaflet-popup-tip {
+  background: #1a130f;
+  color: #f4f4f5;
+  border: 1px solid #3d3808;
+  border-radius: 8px;
+}
+.leaflet-container .leaflet-popup-content-wrapper { box-shadow: 0 3px 14px rgba(0, 0, 0, 0.7); }
+.leaflet-container .leaflet-popup-content { color: #f4f4f5; }
+.leaflet-container a.leaflet-popup-close-button { color: #a1a1aa; }
+.leaflet-container a.leaflet-popup-close-button:hover { color: #f4f4f5; }
+
+.airport-marker {
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: #ffc615;
+  border: 2px solid #1a130f;
+}
+.station-hover-alt { font-size: 0.8rem; opacity: 0.8; }
+
+.leaflet-popup-content .station-popup-header,
+.leaflet-popup-content .airport-popup-header {
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.station-wind-arrow { font-size: 1.1rem; }
+.station-popup-date { margin-top: 4px; font-size: 0.75rem; opacity: 0.7; }
+
+.airport-popup-raw {
+  margin: 4px 0;
+  padding: 4px 6px;
+  background: #382b25;
+  color: #f4f4f5;
+  border-radius: 8px;
+  font-family: monospace;
+  font-size: 0.75rem;
+  word-break: break-word;
+}
+
+.airport-popup-note { margin-top: 4px; font-size: 0.75rem; opacity: 0.7; }
+
+.airport-popup .leaflet-popup-content {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.station-history-btn {
+  margin-top: 8px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 6px;
+  background: #ef7f1a;
+  color: #000000;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.station-history-btn:hover { background: #ffc615; }
+
+/* Modal histórico 12 h */
+.station-history-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.7);
+}
+
+.station-history-modal {
+  width: min(900px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+  background: #1a130f;
+  border: 1px solid #3d3808;
+  border-radius: 10px;
+  color: #cacaca;
+}
+
+.station-history-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem 1.2rem;
+  background: #1a130f;
+  border-bottom: 1px solid #3d3808;
+}
+
+.station-history-header h2 { font-size: 1.1rem; }
+.station-history-header small { display: block; font-weight: 400; opacity: 0.75; }
+
+.station-history-close {
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 8px;
+  background: #ef7f1a;
+  color: #000000;
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.station-history-close:hover { background: #ffc615; }
+
+.station-history-body { padding: 1.2rem; }
+
+.station-history-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0.8rem;
+  margin-bottom: 1.5rem;
+}
+
+.station-history-card {
+  padding: 0.8rem 1rem;
+  background: #0f0d0b;
+  border: 1px solid #3d3808;
+  border-radius: 8px;
+}
+
+.station-history-card span { display: block; font-size: 0.8rem; opacity: 0.75; }
+.station-history-card strong { display: block; margin-top: 4px; font-size: 1.3rem; color: #ffc615; }
+.station-history-card small { font-size: 0.75rem; opacity: 0.7; }
+
+.station-history-chart {
+  margin-bottom: 1.4rem;
+  padding: 0.8rem 1rem;
+  background: #0f0d0b;
+  border: 1px solid #3d3808;
+  border-radius: 8px;
+}
+
+.station-history-chart h3 { margin-bottom: 0.5rem; font-size: 0.95rem; }
+.station-history-chart svg { display: block; width: 100%; height: auto; }
+.station-history-empty { padding: 1rem; text-align: center; }
+
+.realtime-map-legend {
   padding: 10px 16px 12px;
   background: #1a130f;
   border-top: 1px solid #3d3808;
   color: #cacaca;
 }
 
-.radar-legend-title {
+.realtime-map-legend-title {
   margin-bottom: 8px;
   color: #cacaca;
   font-size: 0.8rem;
   font-weight: 650;
 }
 
-.radar-legend-title span {
+.realtime-map-legend-title span {
   color: #cacaca;
   font-weight: 400;
 }
 
-.radar-legend-ranges {
+.realtime-map-legend-ranges {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
   gap: 6px 18px;
 }
 
-.radar-legend-row {
+.realtime-map-legend-row {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -613,7 +845,7 @@ input[type="datetime-local"]:focus {
   font-size: 0.75rem;
 }
 
-.radar-legend-swatch {
+.realtime-map-legend-swatch {
   width: 18px;
   height: 18px;
   flex: 0 0 14px;
@@ -629,11 +861,11 @@ input[type="datetime-local"]:focus {
 .legend-white { background: #fff; border: 1px solid #91a4b8; }
 
 @media (max-width: 520px) {
-  .radar-legend {
+  .realtime-map-legend {
     padding: 10px 8px 12px;
   }
 
-  .radar-legend-ranges {
+  .realtime-map-legend-ranges {
     grid-template-columns: 1fr;
   }
 }
