@@ -16,37 +16,59 @@
 
   <section class="content-container">
     <section class="obs-section-map">
-    <div class="radar-container">
-      <div class="radar-controls">
-        <span class="radar-title">Radar de precipitación</span>
+    <div class="realtime-map-container">
+      <div class="realtime-map-controls">
+        <span class="realtime-map-title">Mapa en tiempo real</span>
+        <select id="overlay-mode-select" class="realtime-map-overlay-select" aria-label="Capa meteorológica">
+          <option value="radar" selected>Radar</option>
+          <option value="satellite">Satélite Meteosat (IR)</option>
+          <option value="satellite-ir-colour">Satélite Meteosat (IR color)</option>
+          <option value="satellite-geocolour">Satélite Meteosat (Geo Colour)</option>
+          <option value="none">Sin radar ni satélite</option>
+        </select>
         <select id="radar-animation-speed-select" aria-label="Velocidad de animación del radar">
-          <option value="1000">Lenta</option>
-          <option value="650">Media</option>
-          <option value="400" selected>Rápida</option>
+          <option value="1000">Animación lenta</option>
+          <option value="650">Animación media</option>
+          <option value="400" selected>Animación rápida</option>
         </select>
         <span id="radar-timestamp">Cargando...</span>
-        <div class="radar-buttons">
+        <div class="realtime-map-buttons">
           <button id="radar-prev-btn">‹</button>
           <button id="radar-play-btn">▶</button>
           <button id="radar-next-btn">›</button>
         </div>
-        <label class="clouds-toggle">
-          <input type="checkbox" id="clouds-checkbox">
-          <span>Nubes (NASA)</span>
+        <label class="realtime-map-airports-toggle">
+          <input type="checkbox" id="airports-visible" checked>
+          <span>Aeropuertos</span>
         </label>
+        <select id="station-mode-select" class="realtime-map-station-select" aria-label="Visualización de estaciones AEMET">
+          <option value="none" selected>Sin estaciones AEMET</option>
+          <option value="dots">Puntos AEMET</option>
+          <option value="temp">AEMET Temperatura</option>
+          <option value="lluvia">AEMET Precipitación</option>
+          <option value="viento">AEMET Velocidad viento</option>
+        </select>
       </div>
-      <p class="radar-keyboard-help" style="text-align: center;">Usa [←][→] para retroceder/avanzar 10 minutos, y [Espacio] para reproducir/pausar.</p>
+      <div id="station-status" class="realtime-map-status" role="status" hidden>
+        <span id="station-status-message"></span>
+        <button id="station-retry-btn" type="button">Reintentar</button>
+      </div>
+      <div id="airport-status" class="realtime-map-status" role="status" hidden>
+        <span id="airport-status-message"></span>
+        <button id="airport-retry-btn" type="button">Reintentar</button>
+      </div>
+      <p class="realtime-map-keyboard-help" style="text-align: center;">Usa [←][→] para retroceder/avanzar 10 minutos, y [Espacio] para reproducir/pausar.</p>
       <div id="radar-map"></div>
-      <div class="radar-legend" aria-label="Leyenda de intensidad de lluvia">
-        <div class="radar-legend-title">Reflectividad del radar <span>(transiciones de color en dBZ)</span></div>
-        <div class="radar-legend-ranges">
-          <div class="radar-legend-row"><span class="radar-legend-swatch legend-light-blue"></span><span>Azul claro: 15 dBZ (0.3 mm/h)</span></div>
-          <div class="radar-legend-row"><span class="radar-legend-swatch legend-blue"></span><span>Azul: 27,5 dBZ (1.5 mm/h)</span></div>
-          <div class="radar-legend-row"><span class="radar-legend-swatch legend-green"></span><span>Verde: 32,5 dBZ (3 mm/h)</span></div>
-          <div class="radar-legend-row"><span class="radar-legend-swatch legend-yellow"></span><span>Amarillo: 40,75 dBZ (12 mm/h)</span></div>
-          <div class="radar-legend-row"><span class="radar-legend-swatch legend-red"></span><span>Rojo: 45,3 dBZ (23 mm/h)</span></div>
-          <div class="radar-legend-row"><span class="radar-legend-swatch legend-pink"></span><span>Rosa: 50,2 dBZ (48 mm/h)</span></div>
-          <div class="radar-legend-row"><span class="radar-legend-swatch legend-white"></span><span>Blanco: +55 dBZ (+100 mm/h)</span></div>
+      <div class="realtime-map-legend" aria-label="Leyenda de intensidad de lluvia">
+        <div class="realtime-map-legend-title">Reflectividad del radar <span>(transiciones de color en dBZ)</span></div>
+        <div class="realtime-map-legend-ranges">
+          <div class="realtime-map-legend-row"><span class="realtime-map-legend-swatch legend-light-blue"></span><span>Azul claro: 15 dBZ (0.3 mm/h)</span></div>
+          <div class="realtime-map-legend-row"><span class="realtime-map-legend-swatch legend-blue"></span><span>Azul: 27,5 dBZ (1.5 mm/h)</span></div>
+          <div class="realtime-map-legend-row"><span class="realtime-map-legend-swatch legend-green"></span><span>Verde: 32,5 dBZ (3 mm/h)</span></div>
+          <div class="realtime-map-legend-row"><span class="realtime-map-legend-swatch legend-yellow"></span><span>Amarillo: 40,75 dBZ (12 mm/h)</span></div>
+          <div class="realtime-map-legend-row"><span class="realtime-map-legend-swatch legend-red"></span><span>Rojo: 45,3 dBZ (23 mm/h)</span></div>
+          <div class="realtime-map-legend-row"><span class="realtime-map-legend-swatch legend-pink"></span><span>Rosa: 50,2 dBZ (48 mm/h)</span></div>
+          <div class="realtime-map-legend-row"><span class="realtime-map-legend-swatch legend-white"></span><span>Blanco: +55 dBZ (+100 mm/h)</span></div>
         </div>
       </div>
     </div>
@@ -137,9 +159,11 @@
   </section>
 </section>
   <footer class="main-footer">
-    <p>Datos de <a href="https://www.meteociel.fr/index.php?region=sp" target="_blank" rel="noopener">Meteociel</a>, <a href="https://www.blitzortung.org/es/live_lightning_maps.php?map=10" target="_blank" rel="noopener">Blitzortung.org</a>, <a href="https://aviationweather.gov/" target="_blank" rel="noopener">Aviation Weather</a>, <a href="https://www.rainviewer.com/api/weather-maps-api.html" target="_blank" rel="noopener">RainViewer</a> y <a href="https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api" target="_blank" rel="noopener">NASA GIBS</a>.<br> Página web creada sin ánimo de lucro. <a href="https://linktr.ee/andreubusom" target="_blank">Linktree</a>. <a href="https://x.com/AndreuBusom" target="_blank">Twitter</a>. Código abierto en <a href="https://github.com/Nukethefox/My-Weather-Dashboard" target="_blank">mi GitHub</a>.</p>
+    <p>Datos de <a href="https://www.meteociel.fr/index.php?region=sp" target="_blank" rel="noopener">Meteociel</a>, <a href="https://www.blitzortung.org/es/live_lightning_maps.php?map=10" target="_blank" rel="noopener">Blitzortung.org</a>, <a href="https://aviationweather.gov/" target="_blank" rel="noopener">Aviation Weather</a> y <a href="https://www.rainviewer.com/api/weather-maps-api.html" target="_blank" rel="noopener">RainViewer</a>.<br> Página web creada sin ánimo de lucro. <a href="https://linktr.ee/andreubusom" target="_blank">Linktree</a>. <a href="https://x.com/AndreuBusom" target="_blank">Twitter</a>. Código abierto en <a href="https://github.com/Nukethefox/My-Weather-Dashboard" target="_blank">mi GitHub</a>.</p>
   </footer>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="script_index.js"></script>
+  <script src="script_realtime_map.js"></script>
+  <script src="script_satellite.js"></script>
 </body>
 </html>
