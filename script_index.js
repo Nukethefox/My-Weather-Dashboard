@@ -550,7 +550,7 @@ async function fetchMetarData() {
   updateSatImage();
 
   const TILE_SIZE = window.devicePixelRatio >= 2 ? 512 : 256;
-  const RADAR_OPACITY = 0.8;
+  const RADAR_OPACITY = 0.75;
   const RADAR_MIN_DBZ = 15;
   const radarAnimationSpeedSelect = document.getElementById('radar-animation-speed-select');
   const API_URL = "https://api.rainviewer.com/public/weather-maps.json";
@@ -562,6 +562,9 @@ async function fetchMetarData() {
   let currentLayer = null;
   let isLoading = false;
   let layerCache = {};
+  let radarEnabled = true;
+  let pendingLayer = null;
+  let altController = null;
 
   const map = L.map('radar-map', { maxZoom: 12 }).setView([40.4167, -3.7037], 6);
 
@@ -569,6 +572,9 @@ async function fetchMetarData() {
     attribution: '&copy; <a href="https://openstreetmap.org">OpenStreetMap</a>',
     className: 'base-tiles'
   }).addTo(map);
+
+  // Expuesto para script_realtime_map.js (estaciones AEMET y aeropuertos)
+  window.realtimeMap = map;
 
   function wrapPosition(position) {
     while (position >= mapFrames.length) {
@@ -741,6 +747,7 @@ async function fetchMetarData() {
   }
 
   function playStopAnimation() {
+    if (altController) return altController.playPause();
     if (!stopAnimation()) {
       playAnimation();
     }
@@ -757,7 +764,7 @@ async function fetchMetarData() {
   }
 
   function showFrame(position) {
-    if (isLoading) return;
+    if (isLoading || !radarEnabled || !mapFrames.length) return;
 
     position = wrapPosition(position);
     const frame = mapFrames[position];
@@ -784,7 +791,14 @@ async function fetchMetarData() {
 
     const newLayer = createRadarLayer(frame);
 
+    pendingLayer = newLayer;
     newLayer.on('load', function() {
+      pendingLayer = null;
+      if (!radarEnabled) {
+        map.removeLayer(newLayer);
+        isLoading = false;
+        return;
+      }
       newLayer.setOpacity(RADAR_OPACITY);
       if (oldLayer) {
         oldLayer.setOpacity(0);
@@ -833,13 +847,38 @@ async function fetchMetarData() {
     }
   });
   document.getElementById("radar-prev-btn").addEventListener("click", () => {
+    if (altController) return altController.step(-1);
     stopAnimation();
     showFrame(animationPosition - 1);
   });
   document.getElementById("radar-next-btn").addEventListener("click", () => {
+    if (altController) return altController.step(1);
     stopAnimation();
     showFrame(animationPosition + 1);
   });
+
+  // API para script_satellite.js: el radar se puede apagar sin alterar su lógica de animación
+  window.realtimeRadar = {
+    setController(controller) { altController = controller; },
+    setEnabled(enabled) {
+      if (enabled === radarEnabled) return;
+      radarEnabled = enabled;
+      if (!enabled) {
+        stopAnimation();
+        if (pendingLayer) {
+          map.removeLayer(pendingLayer);
+          pendingLayer = null;
+        }
+        isLoading = false;
+        for (const pos in layerCache) map.removeLayer(layerCache[pos]);
+        layerCache = {};
+        currentLayer = null;
+      } else {
+        document.getElementById("radar-timestamp").innerHTML = "Cargando...";
+        loadRadarApiData();
+      }
+    }
+  };
 
   document.addEventListener('keydown', event => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -867,28 +906,4 @@ async function fetchMetarData() {
 
   map.on('movestart', clearLayerCache);
   loadRadarApiData();
-
-function getNasaDate() {
-  const date = new Date();
-  date.setHours(date.getHours() - 3);
-  return date.toISOString().split('T')[0];
-}
-
-const nasaCloudsLayer = L.tileLayer(
-  `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/${getNasaDate()}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`,
-  {
-    attribution: '&copy; <a href="https://earthdata.nasa.gov">NASA GIBS</a>',
-    opacity: 0.5,
-    maxZoom: 9
-  }
-);
-
-const cloudsCheckbox = document.getElementById('clouds-checkbox');
-cloudsCheckbox.addEventListener('change', (e) => {
-  if (e.target.checked) {
-    nasaCloudsLayer.addTo(map);
-  } else {
-    map.removeLayer(nasaCloudsLayer);
-  }
-});
 });
