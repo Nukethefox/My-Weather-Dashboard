@@ -81,7 +81,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const models = MODELS_CONFIG[regionSelect.value] || [];
     if (compareMode === 'meso') {
       const aromeId = getProductCode('aromeIFS', productKey) !== undefined ? 'aromeIFS' : 'arome25';
-      return ['wrf', aromeId].map(id => models.find(model => model.id === id)).filter(Boolean);
+      return ['harmonie', aromeId].map(id => models.find(model => model.id === id)).filter(Boolean);
     }
     return compareSlots.map(token => models.find(model => model.id === token.split('@')[0])).filter(Boolean);
   }
@@ -169,7 +169,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (compareMode === 'meso' && index === 0) {
         const fixed = document.createElement('strong');
-        fixed.textContent = 'WRF 2km';
+        fixed.textContent = 'HARMONIE 2.5km';
         slot.appendChild(fixed);
         wrap.appendChild(slot);
         return;
@@ -206,7 +206,7 @@ document.addEventListener('DOMContentLoaded', () => {
       { id: 'ukmo_hd', name: 'UKMO HD 10km', runInterval: 6, delayHours: 5, delayHoursByRun: { 0: 5, 6: 5, 12: 4.5, 18: 5 }, maxHour: 168, maxHoursByRun: { 0: 168, 6: 66, 12: 168, 18: 66 }, step: 1 },
       { id: 'aromeIFS', name: 'AROME', defaultVariant: 'classic', runHoursByVariant: { classic: [0, 3, 6, 9, 12, 15, 18, 21] }, variants: { classic: { delayHours: 3.75, delayHoursByRun: { 0: 5.083, 6: 6.25, 12: 5.083, 18: 4.5 } }, ifs: { delayHours: 7.5 } }, maxHour: 51, runInterval: 6, step: 1 },
       { id: 'arome25', name: 'AROME 2.5km', runInterval: 6, delayHours: 5.083, delayHoursByRun: { 0: 5.083, 6: 6.25, 12: 5.083, 18: 6.25 }, maxHour: 51, step: 1 },
-      { id: 'wrf', name: 'WRF 2km', runInterval: 6, delayHours: 7.5, delayHoursByRun: { 0: 7.5, 6: 7.5, 12: 7.5, 18: 7.5 }, maxHour: 36, step: 1 },
+      { id: 'harmonie', name: 'HARMONIE 2.5km', defaultVariant: 'iberia', variantOptions: { iberia: 'Península', mediterraneo: 'Mediterráneo' }, variantLabel: 'Variante HARMONIE', variantNames: { mediterraneo: 'HARMONIE 2.5km Mediterráneo' }, variants: { iberia: {}, mediterraneo: {} }, runInterval: 6, delayHours: 4.5, maxHour: 48, step: 1 },
       { id: 'gfs', name: 'GFS 25km', runInterval: 6, delayHours: 5.5, maxHour: 384, step: 3 },
       { id: 'arpege', name: 'ARPEGE 10km', runInterval: 6, delayHours: 5, delayHoursByRun: { 0: 5, 6: 6.083, 12: 4.5, 18: 5 }, maxHour: 114, maxHoursByRun: { 0: 102, 6: 102, 12: 114, 18: 102 }, step: 1 }
     ],
@@ -419,7 +419,24 @@ document.addEventListener('DOMContentLoaded', () => {
     return `${date.getUTCFullYear()}${String(date.getUTCMonth() + 1).padStart(2, '0')}${String(date.getUTCDate()).padStart(2, '0')}${String(date.getUTCHours()).padStart(2, '0')}`;
   }
 
+  let harmonieRun = null;
+
+  async function loadHarmonieManifest() {
+    try {
+      const response = await fetch(`harmonie-index.json?t=${Date.now()}`, { cache: 'no-store' });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const manifest = await response.json();
+      if (manifest.model !== 'HARMONIE' || !/^\d{10}$/.test(manifest.run)) throw new Error('Manifiesto no válido');
+      harmonieRun = manifest.run;
+      return true;
+    } catch (error) {
+      console.warn('No se pudo leer el manifiesto de HARMONIE:', error);
+      return false;
+    }
+  }
+
   function getRunCandidates(model, count = 5) {
+    if (model.id === 'harmonie' && harmonieRun) return [harmonieRun];
     const now = new Date();
     const candidate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
     const runHours = getModelRunHours(model);
@@ -482,7 +499,7 @@ document.addEventListener('DOMContentLoaded', () => {
     ));
     const runs = [];
 
-    for (let index = 0; index < 4; index++) {
+    for (let index = 0; index < (model.id === 'harmonie' ? 1 : 4); index++) {
       const value = formatRunString(runDate);
       runs.push({ value, label: `${value.slice(6, 8)}/${value.slice(4, 6)} ${value.slice(8, 10)}Z` });
       runDate.setTime(getPreviousModelRunDate(model, runDate).getTime());
@@ -544,6 +561,12 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function runModelVerification(model, productKey) {
+    if (model.id === 'harmonie') {
+      const loaded = await loadHarmonieManifest();
+      return loaded
+        ? { state: 'current', verifiedRun: harmonieRun, checkedAt: Date.now() }
+        : { state: 'unavailable', checkedAt: Date.now() };
+    }
     const candidates = getRunCandidates(model, 3);
     for (let index = 0; index < candidates.length; index++) {
       const runStr = candidates[index];
@@ -683,7 +706,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const PRODUCTS_MAP = {
     aromeIFS: { precip: '1', precip_acc: '25', snow_acc: '45', snow_depth: '58', clouds: '55', t2m: '0', wind10m: '3', gust10m: '11', cape: '28' },
     arome25: { t850: '16', t500: '21', agua_precip: '46', geop500: '2', wind700_850: '35', wind900: '8', velocidad_vertical: '15' },
-    wrf: { precip: '1', precip_type: '42', precip_acc: '25', snow_acc: '45', snow_depth: '26', agua_precip: '46', clouds: '4', t2m: '0', t850: '16', t500: '21', wind10m: '3', gust10m: '11', wind700_850: '35', wind900: '8', geop500: '2', cape: '28', velocidad_vertical: '15' },
+    harmonie: { precip: 'PRECIP', precip_acc: 'PRECIP_ACC', t2m: 'TEMP2m', wind10m: 'VIENTO10' },
     ukmo_hd: { precip: '1', precip_type: '42', precip_acc: '25', snow_acc: '45', snow_depth: '46', clouds: '4', t2m: '40', t850: '16', t500: '21', wind10m: '3', gust10m: '11', geop500: '2' },
     arpege: { precip: '1', precip_type: '42', precip_acc: '25', snow_acc: '45', agua_precip: '46', clouds: '4', t2m: '0', t850: '16', t500: '21', wind10m: '3', gust10m: '11', wind700_850: '35', wind900: '8', geop500: '2', cape: '28', velocidad_vertical: '15' },
     gfs: { precip: '574', precip_acc: '777', snow_depth: '780', clouds: '562', t2m: '580', t850: '7', t500: '21', wind10m: '602', gust10m: '289', wind700_850: '314', wind900: '104', geop500: '21', cape: '109', velocidad_vertical: '107' },
@@ -740,7 +763,6 @@ document.addEventListener('DOMContentLoaded', () => {
       ecmwf_aifs: `https://www.meteociel.fr/modeles/ecmwf_aifs.php?&mode=${productCode}&carte=9&aifs=2`,
       icon_eu: `https://www.meteociel.fr/modeles/icon-eu.php?&mode=${productCode}&map=520`,
       ukmo_hd: `https://www.meteociel.fr/modeles/ukmohd.php?&mode=${productCode}&map=20`,
-      wrf: `https://www.meteociel.fr/modeles/wrfnmm.php?&mode=${productCode}&map=310`,
       arpege: `https://www.meteociel.fr/modeles/arpege.php?&mode=${productCode}&map=310`,
       icon_eu_eu: `https://www.meteociel.fr/modeles/icon-eu.php?&mode=${productCode}&map=580`,
       arpege_eu: `https://www.meteociel.fr/modeles/arpegee_cartes.php?&code=0&mode=${productCode}`,
@@ -815,6 +837,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function getLatestAvailableRun(model) {
+    if (model.id === 'harmonie' && harmonieRun) return harmonieRun;
     const now = new Date();
     if (getModelRunHours(model)) {
       for (const runStr of getRunCandidates(model, 10)) {
@@ -857,7 +880,7 @@ document.addEventListener('DOMContentLoaded', () => {
       Number(latestRunStr.slice(8, 10))
     ));
 
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < (model.id === 'harmonie' ? 1 : 4); i++) {
       let y = currentDate.getUTCFullYear();
       let m = String(currentDate.getUTCMonth() + 1).padStart(2, '0');
       let d = String(currentDate.getUTCDate()).padStart(2, '0');
@@ -954,6 +977,8 @@ document.addEventListener('DOMContentLoaded', () => {
       updateInfo.className = 'model-update-info';
       updateInfo.textContent = 'Comprobando último run...';
 
+      if (model.id === 'harmonie') runSelect.style.display = 'none';
+
       wrapper.appendChild(runSelect);
       wrapper.appendChild(updateInfo);
       modelsContainer.appendChild(wrapper);
@@ -1000,10 +1025,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const currId = model.id;
 
         const isUkmoToArome = prevId.startsWith('ukmo') && currId.startsWith('arome');
-        const isWrfToGfs = prevId === 'wrf' && currId === 'gfs';
+        const isHarmonieToGfs = prevId === 'harmonie' && currId === 'gfs';
         const isArpegeToIcon = prevId === 'arpege_eu' && currId === 'icon_eu_eu';
 
-        if (isUkmoToArome || isWrfToGfs || isArpegeToIcon) {
+        if (isUkmoToArome || isHarmonieToGfs || isArpegeToIcon) {
           const separator = document.createElement('span');
           separator.className = 'model-separator';
           modelSelectorButtons.appendChild(separator);
@@ -1247,8 +1272,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (modelId === 'arome25') {
       return `https://modeles7.meteociel.fr/modeles/arome_sp1/runs/${runStr}/arome-${productCode}-${targetForecastHour}-0.png`;
     }
-    if (modelId === 'wrf') {
-      return `https://modeles16.meteociel.fr/modeles/wrfnmm/runs/${runStr}/nmm_sp1-${productCode}-${targetForecastHour}-0.png`;
+    if (modelId === 'harmonie') {
+      return `HARMONIE/HARMONIE-${getModelVariant(modelId)}-${productCode}-${runStr}-${String(targetForecastHour).padStart(3, '0')}.png`;
     }
     if (modelId === 'ukmo_hd') {
       return `https://modeles14.meteociel.fr/modeles/ukmo/runs/${runStr}/ukmohd_sp1-${productCode}-${targetForecastHour}-0.png`;
@@ -1319,7 +1344,7 @@ document.addEventListener('DOMContentLoaded', () => {
       Number(selectedRun.slice(8, 10))
     ));
     const candidateRuns = [selectedRun];
-    for (let index = 0; index < 1; index++) {
+    for (let index = 0; index < (model.id === 'harmonie' ? 0 : 1); index++) {
       runDate.setTime(getPreviousModelRunDate(model, runDate).getTime());
       candidateRuns.push(formatRunString(runDate));
     }
