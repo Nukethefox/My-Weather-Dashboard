@@ -1,0 +1,232 @@
+name: Publicar web y HARMONIE
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "30 1,4,7,10,13,16,19,22 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  generar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      generated: ${{ steps.generate.outputs.generated == 'true' || steps.restore.outputs.restored == 'true' }}
+    env:
+      MPLBACKEND: Agg
+      EVENT_NAME: ${{ github.event_name }}
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v6
+
+      - name: Comprobar salida publicada
+        id: check
+        if: github.event_name == 'schedule'
+        env:
+          HARMONIE_INDEX_URL: https://nukethefox.github.io/My-Weather-Dashboard/harmonie-index.json
+        run: python3 harmonie_schedule.py
+
+      - name: Preparar Python
+        if: github.event_name == 'workflow_dispatch' || steps.check.outputs.needed == 'true'
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Instalar dependencias
+        if: github.event_name == 'workflow_dispatch' || steps.check.outputs.needed == 'true'
+        run: python -m pip install requests tifffile imagecodecs matplotlib cartopy numpy scipy
+
+      - name: Generar imágenes
+        id: generate
+        if: github.event_name == 'workflow_dispatch' || steps.check.outputs.needed == 'true'
+        shell: bash
+        env:
+          HARMONIE_EXPECTED_RUN: ${{ steps.check.outputs.expected_run }}
+        run: |
+          if [ -e HARMONIE ]; then
+            echo "La carpeta HARMONIE ya existe; se cancela para no mezclar salidas."
+            exit 1
+          fi
+          set +e
+          python -u harmonie_generator.py 2>&1 | tee "$RUNNER_TEMP/harmonie.log"
+          statuses=("${PIPESTATUS[@]}")
+          set -e
+          if [ "${statuses[1]}" -ne 0 ]; then
+            echo "No se pudo guardar el registro del generador."
+            exit 1
+          fi
+          if [ "${statuses[0]}" -eq 75 ]; then
+            echo "generated=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "${statuses[0]}" -ne 0 ]; then
+            echo "El generador falló con código ${statuses[0]}."
+            exit "${statuses[0]}"
+          fi
+          if grep -E ' -> (Error|Aviso)' "$RUNNER_TEMP/harmonie.log"; then
+            echo "Generación con errores o avisos; no se publicará."
+            exit 1
+          fi
+          echo "generated=true" >> "$GITHUB_OUTPUT"
+
+      - name: Comprobar salida y crear índice
+        if: steps.generate.outputs.generated == 'true'
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import re
+          from datetime import datetime, timezone
+          from pathlib import Path
+          from harmonie_schedule import expected_run
+
+          files = sorted(Path("HARMONIE").glob("*.png"))
+          pattern = re.compile(
+              r"HARMONIE-(iberia|mediterraneo)-"
+              r"(PRECIP|PRECIP_ACC|TEMP2m|VIENTO10)-"
+              r"(\d{10})-(\d{3})\.png"
+          )
+          matches = [pattern.fullmatch(file.name) for file in files]
+          if any(match is None for match in matches):
+              raise SystemExit("Hay imágenes con nombres inesperados.")
+
+          runs = {match.group(3) for match in matches}
+          actual = {
+              (match.group(1), match.group(2), match.group(4))
+              for match in matches
+          }
+          expected = {
+              (region, product, f"{hour:03d}")
+              for region in ("iberia", "mediterraneo")
+              for product in ("PRECIP", "PRECIP_ACC", "TEMP2m", "VIENTO10")
+              for hour in range(1, 49)
+          }
+          if len(runs) != 1 or len(files) != 384 or actual != expected:
+              raise SystemExit(
+                  f"Salida incompleta: {len(files)} imágenes; "
+                  f"{len(expected - actual)} mapas ausentes; salidas: {runs}."
+              )
+          if any(file.stat().st_size == 0 for file in files):
+              raise SystemExit("Hay imágenes vacías.")
+
+          run = runs.pop()
+          if os.environ["EVENT_NAME"] == "schedule":
+              current_expected_run = expected_run(datetime.now(timezone.utc))
+              if run < current_expected_run:
+                  raise SystemExit(
+                      f"AEMET ofrece {run}, pero se esperaba {current_expected_run}; "
+                      "se conserva la publicación anterior."
+                  )
+
+          manifest = {
+              "model": "HARMONIE",
+              "run": run,
+              "images": [f"HARMONIE/{file.name}" for file in files],
+          }
+          Path("harmonie-index.json").write_text(
+              json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
+          )
+          print(f"Salida {run}: 384 imágenes verificadas.")
+          PY
+
+      - name: Recuperar HARMONIE ya publicado
+        id: restore
+        if: github.event_name == 'push'
+        env:
+          PUBLISHED_BASE_URL: https://nukethefox.github.io/My-Weather-Dashboard
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import re
+          import time
+          import urllib.request
+          from concurrent.futures import ThreadPoolExecutor
+          from pathlib import Path
+
+          base = os.environ["PUBLISHED_BASE_URL"]
+          name_pattern = re.compile(
+              r"HARMONIE/HARMONIE-(iberia|mediterraneo)-"
+              r"(PRECIP|PRECIP_ACC|TEMP2m|VIENTO10)-\d{10}-\d{3}\.png"
+          )
+
+          def fetch(url, attempts=4):
+              for attempt in range(attempts):
+                  try:
+                      request = urllib.request.Request(url, headers={"Cache-Control": "no-cache"})
+                      with urllib.request.urlopen(request, timeout=60) as response:
+                          return response.read()
+                  except Exception:
+                      if attempt == attempts - 1:
+                          raise
+                      time.sleep(3 * (attempt + 1))
+
+          try:
+              manifest_bytes = fetch(f"{base}/harmonie-index.json")
+          except Exception as error:
+              raise SystemExit(
+                  f"No hay HARMONIE publicado ({error}). Lanza el workflow manualmente "
+                  "(workflow_dispatch) para generar la primera salida."
+              )
+          manifest = json.loads(manifest_bytes)
+          images = manifest.get("images", [])
+          if manifest.get("model") != "HARMONIE" or len(images) != 384:
+              raise SystemExit("El índice publicado no es válido o está incompleto.")
+          if any(not name_pattern.fullmatch(image) for image in images):
+              raise SystemExit("El índice publicado contiene nombres inesperados.")
+
+          Path("HARMONIE").mkdir()
+
+          def download(image):
+              data = fetch(f"{base}/{image}")
+              if not data:
+                  raise SystemExit(f"Imagen vacía: {image}")
+              Path(image).write_bytes(data)
+
+          with ThreadPoolExecutor(max_workers=8) as pool:
+              list(pool.map(download, images))
+          Path("harmonie-index.json").write_bytes(manifest_bytes)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              print("restored=true", file=output)
+          print(f"Recuperadas {len(images)} imágenes del run {manifest['run']}.")
+          PY
+
+      - name: Preparar web
+        if: steps.generate.outputs.generated == 'true' || steps.restore.outputs.restored == 'true'
+        run: |
+          mkdir _site
+          rsync -a --exclude='.git/' --exclude='.github/' \
+            --exclude='_site/' --exclude='HARMONIE/' \
+            --exclude='tests/' --exclude='__pycache__/' --exclude='*.py' ./ _site/
+          cp -a HARMONIE _site/HARMONIE
+
+      - name: Guardar web para publicación
+        if: steps.generate.outputs.generated == 'true' || steps.restore.outputs.restored == 'true'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  publicar:
+    needs: generar
+    if: needs.generar.outputs.generated == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publicar en GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
