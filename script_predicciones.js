@@ -4,6 +4,20 @@ const GEOLOCATION_OPTIONS = {
   timeout: 10000
 };
 
+// Quita las horas ya pasadas (Open-Meteo devuelve desde las 00:00 del día): la primera hora es la siguiente a la actual.
+function trimPastHours(data) {
+  const hourly = data && data.hourly;
+  if (!hourly || !Array.isArray(hourly.time)) return data;
+  const offsetMs = (data.utc_offset_seconds || 0) * 1000;
+  const now = Date.now();
+  const first = hourly.time.findIndex(t => Date.parse(`${t}:00Z`) - offsetMs > now);
+  if (first <= 0) return data;
+  for (const key of Object.keys(hourly)) {
+    if (Array.isArray(hourly[key])) hourly[key] = hourly[key].slice(first);
+  }
+  return data;
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   const regionSelect = document.getElementById('region-select');
   const modelAvailabilityStatus = document.getElementById('model-availability-status');
@@ -858,6 +872,20 @@ document.addEventListener('DOMContentLoaded', () => {
     link.href = url;
   }
 
+  function syncHarmonieNote(container, model) {
+    let note = container.querySelector('.harmonie-note');
+    if (model.id !== 'harmonie') {
+      note?.remove();
+      return;
+    }
+    if (!note) {
+      note = document.createElement('small');
+      note.className = 'harmonie-note';
+      note.textContent = 'La actualización de los mapas de HARMONIE puede sufrir retrasos debido a GitHub Actions.';
+      container.appendChild(note);
+    }
+  }
+
   function syncProductNote(card, productKey) {
     let note = card.querySelector('.product-note');
     const text = PRODUCT_NOTES[productKey];
@@ -1547,7 +1575,9 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       const link = card.querySelector('.meteociel-model-link');
       const url = getMeteocielModelUrl(model, selectedProduct);
-      if (link && url) link.href = url;
+      if (model.id === 'harmonie') link?.remove();
+      else if (link && url) link.href = url;
+      syncHarmonieNote(card.querySelector('.card-footer-container'), model);
     });
     syncProductNote(imagesDisplayContainer, selectedProduct);
   }
@@ -1607,6 +1637,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const fallbackMessage = imagesDisplayContainer.querySelector('.image-run-fallback');
       syncProductNote(existingImg.closest('.model-card-img'), selectedProduct);
       syncMeteocielLink(existingImg.closest('.model-card-img'), model, selectedProduct);
+      syncHarmonieNote(existingImg.closest('.model-card-img'), model);
       loadImageWithRunFallback(existingImg, fallbackMessage, model, selectedProduct, selectedRun);
     } else {
       const currentHeight = imagesDisplayContainer.offsetHeight;
@@ -1627,6 +1658,7 @@ document.addEventListener('DOMContentLoaded', () => {
       card.appendChild(fallbackMessage);
       syncProductNote(card, selectedProduct);
       syncMeteocielLink(card, model, selectedProduct);
+      syncHarmonieNote(card, model);
       imagesDisplayContainer.appendChild(card);
       loadImageWithRunFallback(img, fallbackMessage, model, selectedProduct, selectedRun);
     }
@@ -1850,6 +1882,7 @@ const [modelName, extraParams] = modelParam.split('&');
     const weatherRes = await fetch(url);
     const weatherData = await weatherRes.json();
     weatherData.locationName = locationName;
+    trimPastHours(weatherData);
 
     renderMeteogram(weatherData);
   } catch (err) {
@@ -2309,6 +2342,7 @@ const compareModal = document.getElementById('modelCompareModal');
       const data = await res.json();
       if (!res.ok || data.error) throw new Error(data.reason || 'Error de Open-Meteo');
       data.locationName = locationName;
+      trimPastHours(data);
       renderCompareChart(data, variable);
     } catch (err) {
       alert('Error al obtener datos del comparador de modelos');
