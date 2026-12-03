@@ -410,9 +410,23 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const vedurSelect = document.getElementById("vedurRun");
       const vedurImage = document.getElementById("vedurImage");
-      const vedurBase = "https://en.vedur.is/photos/flugkort/PGDE14_EGRR_";
+      const vedurBase = "https://www.lennuilm.ee/wp-content/themes/lennuilm2020/data/wafc/wafc_";
+      const vedurUrl = (hhmm) => {
+        const d = new Date().toISOString().slice(0, 10);
+        return `${vedurBase}${d}_${hhmm.slice(0, 2)}.png`;
+      };
       vedurSelect.addEventListener("change", () => {
-        const val = vedurSelect.value;
-        vedurImage.src = `${vedurBase}${val}.png`;
+        vedurImage.src = vedurUrl(vedurSelect.value);
       });
+
+      // 00:01-06:00 -> 0600, 06:01-12:00 -> 1200, 12:01-18:00 -> 1800, 18:01-00:00 -> 0000 (UTC)
+      const now = new Date();
+      const minutes = now.getUTCHours() * 60 + now.getUTCMinutes();
+      let defaultRun;
+      if (minutes === 0 || minutes > 18 * 60) defaultRun = "0000";
+      else if (minutes <= 6 * 60) defaultRun = "0600";
+      else if (minutes <= 12 * 60) defaultRun = "1200";
+      else defaultRun = "1800";
+      vedurSelect.value = defaultRun;
+      vedurImage.src = vedurUrl(defaultRun);
 });
