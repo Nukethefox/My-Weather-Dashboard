@@ -18,6 +18,16 @@
     <button id="models-comparasion" class="external-link-button">¡Abre el Comparador de modelos!</button>
     <div class="control-panel-main">
       <div class="panel-group">
+        <span class="presets-label" id="presets-label">Presets:</span>
+        <div class="preset-buttons" role="group" aria-labelledby="presets-label">
+          <button type="button" class="preset-btn" data-preset="geop500" aria-pressed="false">Geopotencial 500hPa</button>
+          <button type="button" class="preset-btn" data-preset="t850" aria-pressed="false">Temperatura 850hPa</button>
+          <button type="button" class="preset-btn" data-preset="precip-meso" aria-pressed="false">Precipitación mesoescala</button>
+          <button type="button" class="preset-btn" data-preset="precip-global" aria-pressed="false">Precipitación península global</button>
+          <button type="button" class="preset-btn" data-preset="harmonie" aria-pressed="false">HARMONIE</button>
+        </div>
+      </div>
+      <div class="panel-group">
         <label>Región:</label>
         <select id="region-select" class="region-select">
           <option value="peninsula" selected>Península Ibérica</option>
@@ -120,6 +130,8 @@
           <option value="meteofrance_seamless&forecast_days=4">ARPEGE-AROME</option>
           <option value="ncep_gfs_seamless">GFS</option>
           <option value="ukmo_seamless">UKMO</option>
+          <option value="cmc_gem_seamless">GEM</option>
+          <option value="jma_seamless">JMA GSM</option>
         </select>
       </div>
       <button id="closeMeteogramBtn" class="close-btn">&times;</button>
