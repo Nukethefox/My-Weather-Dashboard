@@ -63,6 +63,16 @@ document.addEventListener('DOMContentLoaded', () => {
     'peninsula:four-global': ['ecmwf', 'gfs', 'ukmo_hd', 'arpege']
   };
 
+  const MAP_PRESETS = {
+    geop500: { region: 'europa', mode: 'two', product: 'geop500', slots: ['ecmwf_eu', 'gfs_eu'], variants: { ecmwf_eu: 'classic' } },
+    t850: { region: 'europa', mode: 'two', product: 't850', slots: ['ecmwf_eu', 'gfs_eu'], variants: { ecmwf_eu: 'classic' } },
+    'precip-meso': { region: 'peninsula', mode: 'meso', product: 'precip', slots: ['classic'], variants: { harmonie: 'iberia', aromeIFS: 'classic' } },
+    'precip-global': { region: 'peninsula', mode: 'two-global', product: 'precip', slots: ['ecmwf', 'icon_eu'], variants: { ecmwf: 'classic' } },
+    harmonie: { region: 'peninsula', mode: 'single', product: 't2m', model: 'harmonie', variants: { harmonie: 'iberia' } }
+  };
+
+  const presetButtons = document.querySelectorAll('.preset-btn');
+
   const COMPARE_SLOT_LABELS = {
     2: ['Izquierda', 'Derecha'],
     4: ['Arriba izquierda', 'Arriba derecha', 'Abajo izquierda', 'Abajo derecha']
@@ -126,12 +136,49 @@ document.addEventListener('DOMContentLoaded', () => {
     compareCardOffsets = [0, 0, 0, 0];
   }
 
-  function populateModeOptions() {
+  function populateModeOptions(presetSlots) {
     const modes = MODE_DEFINITIONS[regionSelect.value] || [];
     if (!modes.some(mode => mode.id === compareMode)) compareMode = 'single';
     modeSelect.replaceChildren(...modes.map(mode => new Option(mode.label, mode.id)));
     modeSelect.value = compareMode;
     loadCompareSlots();
+    if (presetSlots) compareSlots = [...presetSlots];
+  }
+
+  function updatePresetSelection() {
+    presetButtons.forEach(button => {
+      const preset = MAP_PRESETS[button.dataset.preset];
+      const matches = preset.region === regionSelect.value &&
+        preset.mode === compareMode &&
+        preset.product === productSelect.value &&
+        (preset.model ? activeModelId === preset.model :
+          preset.slots.length === compareSlots.length && preset.slots.every((slot, index) => slot === compareSlots[index])) &&
+        Object.entries(preset.variants).every(([modelId, variant]) => getModelVariant(modelId) === variant);
+      button.setAttribute('aria-pressed', String(matches));
+    });
+  }
+
+  function applyMapPreset(preset) {
+    stopModelAnimation();
+    const rebuildModels = regionSelect.value !== preset.region || !modelsContainer.children.length;
+    regionSelect.value = preset.region;
+    productSelect.value = preset.product;
+    compareMode = preset.mode;
+    if (preset.model) activeModelId = preset.model;
+    modelSelectorButtons.replaceChildren();
+
+    if (rebuildModels) {
+      renderModelCheckboxes(preset.slots, preset.variants);
+    } else {
+      modeSelect.value = compareMode;
+      loadCompareSlots();
+      if (preset.slots) compareSlots = [...preset.slots];
+      Object.entries(preset.variants).forEach(([modelId, variant]) => setModelVariant(modelId, variant));
+      syncCompareVariants();
+      renderModelButtons();
+      updateImages();
+    }
+    detectRegionRuns(true);
   }
 
   function refreshCompareSlotOptions(wrap) {
@@ -189,6 +236,7 @@ document.addEventListener('DOMContentLoaded', () => {
         saveSlots();
         refreshCompareSlotOptions(wrap);
         syncCompareVariants();
+        updatePresetSelection();
         updateImages();
       });
       slot.appendChild(select);
@@ -322,7 +370,9 @@ document.addEventListener('DOMContentLoaded', () => {
       : '';
     const statusLabels = {
       checking: 'Comprobando ciclo...',
-      current: `Ciclo ${verifiedRunHour}Z completo (hasta ${completeLimit})`,
+      current: model.id === 'harmonie'
+        ? `Ciclo ${verifiedRunHour}Z publicado (hasta ${completeLimit})`
+        : `Ciclo ${verifiedRunHour}Z completo (hasta ${completeLimit})`,
       processing: `Último ciclo disponible ${verifiedRunHour}Z; procesando ciclo ${preparingRunHour ?? ''}Z`,
       partial: `Ciclo ${verifiedRunHour}Z parcialmente disponible (hasta ${verification.verifiedRun ? getModelLimitDate(getEffectiveMaxHour(model, verification.verifiedRun), verification.verifiedRun) : ''}), anterior no disponible`,
       unavailable: 'No se pudo verificar el ciclo',
@@ -339,9 +389,21 @@ document.addEventListener('DOMContentLoaded', () => {
       )));
       const delayMs = getModelDelayHours(model, nextRun.getUTCHours()) * 3600000;
       const remainingMin = Math.ceil((nextRun.getTime() + delayMs - now.getTime()) / 60000);
-      freshnessLabel.textContent += remainingMin > 0
-        ? `. Siguiente disponible en ~${Math.floor(remainingMin / 60)}h ${remainingMin % 60}min`
-        : '. Siguiente disponible en breve';
+      if (model.id === 'harmonie') {
+        freshnessLabel.textContent += remainingMin > 0
+          ? `. Primera comprobación del siguiente ciclo a las ${formatUtcTime(new Date(nextRun.getTime() + delayMs))}`
+          : '. Siguiente ciclo aún no publicado';
+      } else {
+        freshnessLabel.textContent += remainingMin > 0
+          ? `. Siguiente disponible en ~${Math.floor(remainingMin / 60)}h ${remainingMin % 60}min`
+          : '. Siguiente disponible en breve';
+      }
+    }
+    if (model.id === 'harmonie' && verification.state !== 'unsupported') {
+      const nextCheck = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 1, 30));
+      while (nextCheck <= now) nextCheck.setUTCHours(nextCheck.getUTCHours() + 3);
+      const remainingMin = Math.ceil((nextCheck.getTime() - now.getTime()) / 60000);
+      freshnessLabel.textContent += `. Próxima comprobación programada en ~${Math.floor(remainingMin / 60)}h ${String(remainingMin % 60).padStart(2, '0')}min`;
     }
     info.replaceChildren(ageLabel, document.createElement('br'), freshnessLabel);
   }
@@ -460,6 +522,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function getVerificationCacheKey(model, productKey) {
+    if (model.id === 'harmonie') return model.id;
     const latestCandidate = getRunCandidates(model, 1)[0] || '';
     return `${model.id}:${getModelVariant(model.id) || ''}:${productKey}:${latestCandidate}`;
   }
@@ -897,7 +960,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return runs;
   }
 
-  function renderModelCheckboxes() {
+  function renderModelCheckboxes(presetSlots, presetVariants) {
     modelsContainer.innerHTML = '';
     const region = regionSelect.value;
     const models = MODELS_CONFIG[region] || [];
@@ -995,7 +1058,10 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     });
 
-    populateModeOptions();
+    populateModeOptions(presetSlots);
+    if (presetVariants) {
+      Object.entries(presetVariants).forEach(([modelId, variant]) => setModelVariant(modelId, variant));
+    }
     syncCompareVariants();
     renderModelButtons();
     updateImages();
@@ -1004,6 +1070,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderModelButtons() {
     if (compareMode !== 'single') {
       renderCompareSlots();
+      updatePresetSelection();
       return;
     }
     modelSelectorButtons.innerHTML = '';
@@ -1053,6 +1120,7 @@ document.addEventListener('DOMContentLoaded', () => {
         activeModelId = model.id;
         document.querySelectorAll('.model-select-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
+        updatePresetSelection();
         updateImages();
       });
 
@@ -1060,6 +1128,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     updateModelButtonsState();
+    updatePresetSelection();
   }
 
   function snapToValidHour(targetHour, step) {
@@ -1739,8 +1808,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   buildSliderTicks();
 
-  renderModelCheckboxes();
-  detectRegionRuns();
+  presetButtons.forEach(button => {
+    button.addEventListener('click', () => applyMapPreset(MAP_PRESETS[button.dataset.preset]));
+  });
+  applyMapPreset(MAP_PRESETS.harmonie);
 
   let lastMeteogramData = null;
   let meteogramChartInstance = null;
@@ -2106,6 +2177,7 @@ function renderMeteogram(data) {
     const arrows = ['↓', '↙', '←', '↖', '↑', '↗', '→', '↘'];
     return arrows[Math.round(deg / 45) % 8];
   };
+  const formatValue = (value, unit) => value == null ? '--' : `${value}${unit}`;
 
   const isNightHour = (tStr) => {
     const dayStr = tStr.split('T')[0];
@@ -2121,16 +2193,16 @@ function renderMeteogram(data) {
 
   const rowsData = [
     { label: 'Hora', values: hourly.time.map(t => `${String(new Date(t).getHours()).padStart(2, '0')}:00`) },
-    { label: 'General', values: hourly.weather_code.map(code => `<span class="weather-icon">${wmoIconMap[code] || '❓'}</span>`) },
-    { label: 'ºC a 2m', values: hourly.temperature_2m.map(v => `${v}°`) },
-    { label: 'ºC sensación', values: hourly.apparent_temperature.map(v => `${v}°`) },
-    { label: 'ºC punto de rocío', values: hourly.dew_point_2m.map(v => `${v}°`) },
-    { label: 'ºC a 850 hPa', values: hourly.temperature_850hPa.map(v => `${v}°`) },
-    { label: 'Dirección media del viento', values: hourly.wind_direction_10m.map(v => `${v}° ${getWindArrow(v)}`) },
-    { label: 'Velocidad media del viento', values: hourly.wind_speed_10m.map(v => `${v} km/h`) },
-    { label: 'Ráfagas de viento medias', values: hourly.wind_gusts_10m.map(v => `${v} km/h`) },
-    { label: '% Cobertura nubes', values: hourly.cloud_cover.map(v => `${v}%`) },
-    { label: 'Precipitación esperada', values: hourly.precipitation.map(v => `${v} mm`) }
+    { label: 'General', values: hourly.weather_code.map(code => code == null ? '--' : `<span class="weather-icon">${wmoIconMap[code] || '❓'}</span>`) },
+    { label: 'ºC a 2m', values: hourly.temperature_2m.map(v => formatValue(v, '°')) },
+    { label: 'ºC sensación', values: hourly.apparent_temperature.map(v => formatValue(v, '°')) },
+    { label: 'ºC punto de rocío', values: hourly.dew_point_2m.map(v => formatValue(v, '°')) },
+    { label: 'ºC a 850 hPa', values: hourly.temperature_850hPa.map(v => formatValue(v, '°')) },
+    { label: 'Dirección media del viento', values: hourly.wind_direction_10m.map(v => v == null ? '--' : `${v}° ${getWindArrow(v)}`) },
+    { label: 'Velocidad media del viento', values: hourly.wind_speed_10m.map(v => formatValue(v, ' km/h')) },
+    { label: 'Ráfagas de viento medias', values: hourly.wind_gusts_10m.map(v => formatValue(v, ' km/h')) },
+    { label: '% Cobertura nubes', values: hourly.cloud_cover.map(v => formatValue(v, '%')) },
+    { label: 'Precipitación esperada', values: hourly.precipitation.map(v => formatValue(v, ' mm')) }
   ];
 
   rowsData.forEach(r => {
@@ -2204,7 +2276,9 @@ const compareModal = document.getElementById('modelCompareModal');
     { key: 'dwd_icon_seamless', label: 'ICON' },
     { key: 'meteofrance_seamless', label: 'ARPEGE-AROME' },
     { key: 'ncep_gfs_seamless', label: 'GFS' },
-    { key: 'ukmo_seamless', label: 'UKMO' }
+    { key: 'ukmo_seamless', label: 'UKMO' },
+    { key: 'cmc_gem_seamless', label: 'GEM' },
+    { key: 'jma_seamless', label: 'JMA GSM' }
   ];
 
   let lastCompareCoords = null;
@@ -2261,7 +2335,7 @@ const compareModal = document.getElementById('modelCompareModal');
         ? `${date.getDate()}/${date.getMonth() + 1} ${hour}:00`
         : `${hour}:00`;
     });
-    const colors = ['#38bdf8', '#fb546d', '#faeb15', '#1aed67', '#cf6edb'];
+    const colors = ['#38bdf8', '#fb546d', '#faeb15', '#1aed67', '#cf6edb', '#fb923c', '#14b8a6'];
     const modelValues = COMPARE_MODELS.map(model => hourly[`${variable}_${model.key}`] || []);
     const meanValues = labels.map((_, index) => {
       const values = modelValues
@@ -2289,7 +2363,7 @@ const compareModal = document.getElementById('modelCompareModal');
     };
 
     const datasets = COMPARE_MODELS.map((model, index) => ({
-      label: model.label,
+      label: modelValues[index].some(Number.isFinite) ? model.label : `${model.label} (sin datos)`,
       data: modelValues[index].map(value => value ?? null),
       borderColor: colors[index],
       backgroundColor: colors[index],
