@@ -171,11 +171,33 @@ input[type="datetime-local"]:focus {
   flex-wrap: wrap;
 }
 
-.panel-group label {
+.panel-group label, .presets-label {
   font-size: 0.99rem;
   color: #cacaca;
   min-width: 140px;
   font-weight: bold;
+}
+
+.preset-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.preset-btn {
+  padding: 8px 12px;
+  background-color: #3d2f26;
+  color: #f1f5f9;
+}
+
+.preset-btn[aria-pressed="true"] {
+  background-color: #ef7f1a;
+  color: #000000;
+}
+
+.preset-btn:focus-visible {
+  outline: 2px solid #ffc615;
+  outline-offset: 2px;
 }
 
 .region-select, .mode-select, .product-select, .animation-speed-select, .meteogram-mode, .meteogramModelSelect, .compareVariableSelect {
