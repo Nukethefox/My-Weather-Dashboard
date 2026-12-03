@@ -410,7 +410,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const vedurSelect = document.getElementById("vedurRun");
       const vedurImage = document.getElementById("vedurImage");
-      const vedurBase = "https://www.vedur.is/photos/flugkort/PGDE14_EGRR_";
+      const vedurBase = "https://en.vedur.is/photos/flugkort/PGDE14_EGRR_";
       vedurSelect.addEventListener("change", () => {
         const val = vedurSelect.value;
         vedurImage.src = `${vedurBase}${val}.png`;
