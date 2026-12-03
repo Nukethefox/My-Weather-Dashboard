@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Análisis de precisión modelística</title>
+  <link rel="stylesheet" href="styles_analysis.css">
+</head>
+<body>
+  <nav class="main-nav">
+    <a href="index.html" class="nav-btn">Observaciones y datos actuales</a>
+    <a href="predicciones.html" class="nav-btn">Predicciones (deterministas)</a>
+    <a href="aviation.html" class="nav-btn">Predicciones aeronáuticas</a>
+    <a href="analysis.html" class="nav-btn active">Análisis de precisión modelística</a>
+  </nav>
+
+  <main class="content-container">
+    <section class="analysis-controls">
+      <div class="control-panel">
+        <h2>Análisis de precisión modelística</h2>
+        <p>Guarda las predicciones de los modelos (hasta +48 h) para todas las estaciones de AEMET y, cuando llegan las observaciones reales, las compara. Pulsa el botón al menos cada 12 h para no perder horas (AEMET solo ofrece las últimas ~12 h).</p>
+
+        <div class="models-row" id="models-select" aria-label="Modelos a capturar"></div>
+
+        <div class="button-row">
+          <button id="run-analysis-btn" class="run-btn">Capturar predicciones y evaluar</button>
+          <button id="evaluate-only-btn" class="run-btn secondary">Solo actualizar observaciones y evaluar</button>
+          <button id="export-json-btn" class="run-btn secondary">Exportar JSON (copia completa)</button>
+          <button id="export-csv-btn" class="run-btn secondary">Exportar CSV (estadísticas)</button>
+          <button id="import-btn" class="run-btn secondary">Importar JSON/CSV</button>
+          <input type="file" id="import-file" accept=".json,.csv" hidden>
+        </div>
+
+        <progress id="analysis-progress" class="analysis-progress hidden" max="1" value="0"></progress>
+        <div id="analysis-status" class="status-message hidden" role="status"></div>
+        <div id="storage-info" class="storage-info"></div>
+      </div>
+    </section>
+
+    <section id="results-container" class="results-container">
+      <div class="filters-row">
+        <label>Antelación de la predicción:
+          <select id="lead-select"></select>
+        </label>
+        <datalist id="station-list"></datalist>
+      </div>
+
+      <div class="tabs-container">
+        <div class="tabs-header">
+          <button class="tab-btn active" data-tab="summary">Resumen</button>
+          <button class="tab-btn" data-tab="temp">Temperatura 2m</button>
+          <button class="tab-btn" data-tab="precip">Precipitación</button>
+          <button class="tab-btn" data-tab="wind">Viento medio</button>
+          <button class="tab-btn" data-tab="gust">Rachas</button>
+          <button class="tab-btn" data-tab="dir">Dirección del viento</button>
+        </div>
+
+        <div class="tabs-content">
+          <div id="summary-tab" class="tab-panel active"><div id="summary-content"></div></div>
+          <div id="temp-tab" class="tab-panel"><div id="temp-content"></div></div>
+          <div id="precip-tab" class="tab-panel"><div id="precip-content"></div></div>
+          <div id="wind-tab" class="tab-panel"><div id="wind-content"></div></div>
+          <div id="gust-tab" class="tab-panel"><div id="gust-content"></div></div>
+          <div id="dir-tab" class="tab-panel"><div id="dir-content"></div></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="main-footer">
+    <p>Datos reales de <a href="https://www.aemet.es" target="_blank" rel="noopener">AEMET</a> y predicciones de <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Open-Meteo</a>. <br> Página web creada sin ánimo de lucro. <a href="https://linktr.ee/andreubusom" target="_blank">Linktree</a>. <a href="https://x.com/AndreuBusom" target="_blank">Twitter</a>. Código abierto en <a href="https://github.com/Nukethefox/My-Weather-Dashboard" target="_blank">mi GitHub</a>.</p>
+  </footer>
+
+  <script src="script_analysis.js"></script>
+</body>
+</html>
