@@ -348,7 +348,7 @@ input[type="text"]:focus {
 }
 
 .comparison-table td {
-  color: #cacaca;
+  color: #e0e0e0;
 }
 
 .comparison-table tr:hover {
@@ -369,19 +369,19 @@ input[type="text"]:focus {
 }
 
 .cell-best {
-  background-color: rgba(81, 207, 102, 0.3);
+  background-color: rgba(21, 255, 0, 0.527);
   color: #51cf66;
   font-weight: bold;
 }
 
 .cell-worst {
-  background-color: rgba(255, 107, 107, 0.3);
+  background-color: rgba(255, 0, 0, 0.623);
   color: #ff6b6b;
   font-weight: bold;
 }
 
 .cell-real {
-  background-color: rgba(255, 198, 21, 0.1);
+  background-color: rgb(75, 83, 161);
   font-weight: bold;
   color: #ffc615;
 }
@@ -466,12 +466,12 @@ input[type="text"]:focus {
   font-weight: bold;
 }
 
-.filters-row input {
+.filters-row input,
+.variant-row input[type="text"] {
+  box-sizing: border-box;
   padding: 7px 10px;
-}
-
-.filters-row input {
-  min-width: 280px;
+  width: 280px;
+  max-width: 100%;
 }
 
 .variant-row {
