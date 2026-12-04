@@ -15,8 +15,7 @@
     <a href="analysis.html" class="nav-btn">Análisis de precisión modelística</a>
   </nav>
   <main class="content-container">
-    <button id="openMeteogramBtn" class="external-link-button">¡Abre el Meteograma!</button>
-    <button id="models-comparasion" class="external-link-button">¡Abre el Comparador de modelos!</button>
+    <button id="searchLocationBtn" class="external-link-button" style="font-size: 1.25rem;">Busca una ubicación</button>
     <div class="control-panel-main">
       <div class="panel-group">
         <span class="presets-label" id="presets-label">Presets:</span>
@@ -114,67 +113,82 @@
   <footer class="main-footer">
     <p>Mapas de <a href="https://www.meteociel.fr/index.php?region=sp" target="_blank" rel="noopener">Meteociel.fr</a> y de HARMONIE-AROME (datos de <a href="https://www.aemet.es" target="_blank" rel="noopener">AEMET</a>, procesados por mí), meteograma/diagramas de <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Open-Meteo</a>. <br> Página web creada sin ánimo de lucro. <a href="https://linktr.ee/andreubusom" target="_blank">Linktree</a>. <a href="https://x.com/AndreuBusom" target="_blank">Twitter</a>. Código abierto en <a href="https://github.com/Nukethefox/My-Weather-Dashboard" target="_blank">mi GitHub</a>.</p>
   </footer>
-  <div id="meteogramModal" class="meteogram-modal hidden">
-  <div class="meteogram-modal-content">
-    <div class="meteogram-header">
-      <div class="meteogram-controls">
-        <select id="meteogram-mode" class="meteogram-mode">
+  <div id="unifiedLocationModal" class="meteogram-modal hidden">
+    <div class="meteogram-modal-content">
+      <!-- SECTION 1: Search Location -->
+      <div class="unified-modal-section search-section">
+        <div class="meteogram-header">
+          <div class="meteogram-controls">
+            <button id="useLocationBtn" class="useLocationBtn" title="Usar mi ubicación actual">Usar ubicación actual</button>
+            <input type="text" id="citySearchInput" class="citySearchInput" placeholder="Ciudad o Lat,Lon" />
+            <button id="fetchMeteogramBtn" class="fetchMeteogramBtn">← Buscar ubicación</button>
+          </div>
+          <button id="closeUnifiedModalBtn" class="close-btn" aria-label="Cerrar">&times;</button>
+        </div>
+      </div>
+
+      <!-- SECTION 2: 5-Day Summary -->
+      <div class="unified-modal-section summary-section">
+        <h2 class="section-title">Resumen de 5 días</h2>
+        <p class="summary-explanation">Medias de los modelos disponibles. Precipitación: porcentaje de modelos que indican precipitación, y acumulado medio de los que la indican.<br>Viento: entre paréntesis aparece el pico máximo y a que hora se da.</p>
+        <p class="summary-explanation">Los iconos son orientativos: los de precipitación aparecen cuando al menos un 30 % de modelos preveen lluvia con 0,5 mm de media entre ellos. Los iconos de viento y rachas tienen en cuenta medias de cada mitad del día, no picos puntuales.</p>
+        <div id="fiveDaySummary" class="five-day-summary-container">
+          Busca una ubicación para ver el resumen.
+        </div>
+      </div>
+
+      <!-- SECTION 3: Model Comparison -->
+      <div class="unified-modal-section comparison-section">
+        <h2 class="section-title">Comparación de modelos</h2>
+        <div class="meteogram-controls" style="margin-bottom: 15px;">
+          <select id="compareVariableSelect" class="compareVariableSelect">
+            <option value="temperature_2m">Temperatura 2m (°C)</option>
+            <option value="precipitation">Precipitación (mm)</option>
+            <option value="wind_speed_10m">Viento (km/h)</option>
+            <option value="wind_gusts_10m">Rachas de viento (km/h)</option>
+            <option value="cloud_cover">Nubosidad (%)</option>
+            <option value="dew_point_2m">Punto de rocío (°C)</option>
+          </select>
+        </div>
+        <div id="compareLoading" class="meteogram-loading hidden">Cargando datos de todos los modelos...</div>
+        <div class="meteogram-scroll-container">
+          <div id="compareChartWrapper" class="meteogram-chart-container">
+            <canvas id="compareChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 4: Detail by Model -->
+      <div class="unified-modal-section detail-section">
+        <h2 class="section-title">Detalle por modelo</h2>
+        <div class="meteogram-controls" style="margin-bottom: 15px;">
+          <select id="meteogram-mode" class="meteogram-mode">
             <option value="MeteoGraph">Diagrama</option>
             <option value="MeteoTable">Tabla detallada</option>
-        </select>
-        <button id="useLocationBtn" class="useLocationBtn" title="Usar mi ubicación actual">Usar ubicación actual</button>
-        <input type="text" id="citySearchInput" class="citySearchInput" placeholder="Ciudad o Lat,Lon" />
-        <button id="fetchMeteogramBtn" class="fetchMeteogramBtn">← Buscar ubicación</button>
-        <select id="meteogramModelSelect" class="meteogramModelSelect">
-          <option value="ecmwf_ifs&forecast_days=10">ECMWF</option>
-          <option value="dwd_icon_seamless">ICON-EU</option>
-          <option value="meteofrance_seamless&forecast_days=4">ARPEGE-AROME</option>
-          <option value="ncep_gfs_seamless">GFS</option>
-          <option value="ukmo_seamless">UKMO</option>
-          <option value="cmc_gem_seamless">GEM</option>
-          <option value="jma_seamless">JMA GSM</option>
-        </select>
-      </div>
-      <button id="closeMeteogramBtn" class="close-btn">&times;</button>
-    </div>
-    <div id="meteogramLoading" class="meteogram-loading hidden">Cargando datos...</div>
-    <div class="meteogram-scroll-container">
-      <div id="meteogramChartWrapper" class="meteogram-chart-container hidden">
-        <canvas id="meteogramChart"></canvas>
-      </div>
-      <table id="meteogramTable" class="meteogram-table">
-        <thead id="meteogramTableHead"></thead>
-        <tbody id="meteogramTableBody"></tbody>
-      </table>
-    </div>
-  </div>
-</div>
-<div id="modelCompareModal" class="meteogram-modal hidden">
-  <div class="meteogram-modal-content">
-    <div class="meteogram-header">
-      <div class="meteogram-controls">
-        <button id="compareUseLocationBtn" class="compareUseLocationBtn" title="Usar mi ubicación actual">Usar ubicación actual</button>
-        <input type="text" id="compareCitySearchInput" class="compareCitySearchInput" placeholder="Ciudad o Lat,Lon" />
-        <button id="fetchCompareBtn" class="fetchCompareBtn">← Buscar ubicación</button>
-        <select id="compareVariableSelect" class="compareVariableSelect">
-          <option value="temperature_2m">Temperatura 2m (°C)</option>
-          <option value="precipitation">Precipitación (mm)</option>
-          <option value="wind_speed_10m">Viento (km/h)</option>
-          <option value="wind_gusts_10m">Rachas de viento (km/h)</option>
-          <option value="cloud_cover">Nubosidad (%)</option>
-          <option value="dew_point_2m">Punto de rocío (°C)</option>
-        </select>
-      </div>
-      <button id="closeCompareBtn" class="close-btn">&times;</button>
-    </div>
-    <div id="compareLoading" class="meteogram-loading hidden">Cargando datos de todos los modelos...</div>
-    <div class="meteogram-scroll-container">
-      <div id="compareChartWrapper" class="meteogram-chart-container">
-        <canvas id="compareChart"></canvas>
+          </select>
+          <select id="meteogramModelSelect" class="meteogramModelSelect">
+            <option value="ecmwf_ifs&forecast_days=10">ECMWF</option>
+            <option value="dwd_icon_seamless">ICON-EU</option>
+            <option value="meteofrance_seamless&forecast_days=4">ARPEGE-AROME</option>
+            <option value="ncep_gfs_seamless">GFS</option>
+            <option value="ukmo_seamless">UKMO</option>
+            <option value="cmc_gem_seamless">GEM</option>
+            <option value="jma_seamless">JMA GSM</option>
+          </select>
+        </div>
+        <div id="meteogramLoading" class="meteogram-loading hidden">Cargando datos...</div>
+        <div class="meteogram-scroll-container">
+          <div id="meteogramChartWrapper" class="meteogram-chart-container hidden">
+            <canvas id="meteogramChart"></canvas>
+          </div>
+          <table id="meteogramTable" class="meteogram-table">
+            <thead id="meteogramTableHead"></thead>
+            <tbody id="meteogramTableBody"></tbody>
+          </table>
+        </div>
       </div>
     </div>
   </div>
-</div>
   <script src="script_predicciones.js"></script>
 </body>
 </html>
