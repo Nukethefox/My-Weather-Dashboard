@@ -19,15 +19,15 @@
     <section class="analysis-controls">
       <div class="control-panel">
         <h2>Análisis de precisión modelística</h2>
-        <p>Guarda las predicciones de los modelos (hasta +48 h) para todas las estaciones de AEMET y, cuando llegan las observaciones reales, las compara. Pulsa el botón al menos cada 12 h para no perder horas (AEMET solo ofrece las últimas ~12 h).</p>
+        <p>Comparamos lo que decían los modelos de predicción respecto a lo que ha ocurrido en realidad.<br>Primero, capturamos las siguientes 48h de predicción para cada estación, proporcionadas por Open-Meteo. Luego, analizamos las 12h anteriores de cada estación de AEMET.<br>Pulsa el botón de "capturar predicción" por lo menos una vez cada 24h, y pulsa el botón de "capturar estaciones" por lo menos una vez cada 12h.<br>Recuerda exportar el json cada vez que preveas cambiar de dispositivo.</p>
 
         <div class="models-row" id="models-select" aria-label="Modelos a capturar"></div>
 
         <div class="button-row">
-          <button id="run-analysis-btn" class="run-btn">Capturar predicciones y evaluar</button>
-          <button id="evaluate-only-btn" class="run-btn secondary">Solo actualizar observaciones y evaluar</button>
+          <button id="run-analysis-btn" class="run-btn">Capturar predicciones y analizar</button>
+          <button id="evaluate-only-btn" class="run-btn secondary">Capturar solo estaciones y analizar</button>
           <button id="export-json-btn" class="run-btn secondary">Exportar JSON (copia completa)</button>
-          <button id="export-csv-btn" class="run-btn secondary">Exportar CSV (estadísticas)</button>
+          <button id="export-csv-btn" class="run-btn secondary">Exportar CSV (solo estadísticas)</button>
           <button id="import-btn" class="run-btn secondary">Importar JSON/CSV</button>
           <input type="file" id="import-file" accept=".json,.csv" hidden>
         </div>
@@ -45,7 +45,6 @@
         </label>
         <datalist id="station-list"></datalist>
       </div>
-
       <div class="tabs-container">
         <div class="tabs-header">
           <button class="tab-btn active" data-tab="summary">Resumen</button>
