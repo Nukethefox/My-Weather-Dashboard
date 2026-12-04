@@ -953,3 +953,213 @@ tr.row-extra td.sticky-col {
   font-size: 0.85rem;
   color: #94a3b8;
 }
+
+/* Unified Modal Styles */
+.unified-modal-section {
+  margin-bottom: 20px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #3d3808;
+}
+
+.unified-modal-section:last-child {
+  border-bottom: none;
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+
+.section-title {
+  font-size: 1.1rem;
+  font-weight: bold;
+  color: #ffc615;
+  margin-bottom: 15px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.search-section .meteogram-header {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* 5-Day Summary Styles */
+.five-day-summary-container {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 15px;
+  width: 100%;
+}
+
+.summary-explanation {
+  color: #a9a9a9;
+  font-size: 0.8rem;
+  margin-bottom: 12px;
+}
+
+.summary-half {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid #3d3808;
+  padding-top: 8px;
+  font-size: 0.78rem;
+  line-height: 1.7;
+}
+
+.summary-emoji {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-size: 2.5rem;
+  line-height: 1;
+  text-align: center;
+}
+
+.summary-coverage {
+  color: #a9a9a9;
+  font-size: 0.72rem;
+}
+
+.daily-summary-card {
+  background: linear-gradient(135deg, #241a15 0%, #1a130f 100%);
+  border: 1px solid #3d3808;
+  border-radius: 8px;
+  padding: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: all 0.2s ease;
+}
+
+.daily-summary-card:hover {
+  border-color: #ffc615;
+  box-shadow: 0 0 10px rgba(255, 198, 21, 0.2);
+}
+
+.daily-card-day {
+  font-size: 0.95rem;
+  font-weight: bold;
+  color: #ffc615;
+  text-align: center;
+}
+
+.daily-card-date {
+  font-size: 0.8rem;
+  color: #94a3b8;
+  text-align: center;
+}
+
+.daily-info-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.85rem;
+  color: #cacaca;
+  padding: 5px 0;
+}
+
+.daily-info-label {
+  color: #94a3b8;
+  font-size: 0.8rem;
+}
+
+.daily-info-value {
+  font-weight: bold;
+  color: #f1f5f9;
+}
+
+.temp-min {
+  color: #64b5f6;
+}
+
+.temp-max {
+  color: #ef5350;
+}
+
+.rain-info {
+  background: rgba(100, 181, 246, 0.1);
+  padding: 8px;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  margin: 5px 0;
+}
+
+.rain-percentage {
+  color: #64b5f6;
+  font-weight: bold;
+}
+
+.rain-amount {
+  color: #94a3b8;
+  font-size: 0.75rem;
+}
+
+.wind-info {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  font-size: 0.8rem;
+}
+
+.wind-half {
+  flex: 1;
+  background: rgba(255, 198, 21, 0.1);
+  padding: 6px;
+  border-radius: 4px;
+  text-align: center;
+}
+
+.wind-half-label {
+  color: #ffc615;
+  font-weight: bold;
+  font-size: 0.75rem;
+  margin-bottom: 2px;
+}
+
+.wind-direction {
+  color: #f1f5f9;
+  font-weight: bold;
+  font-size: 0.85rem;
+  margin-bottom: 2px;
+}
+
+.wind-speed {
+  color: #94a3b8;
+  font-size: 0.75rem;
+}
+
+/* Modal Content Scroll Container */
+.meteogram-modal-content {
+  overflow-y: auto;
+  max-height: 100vh;
+  padding-bottom: 20px;
+}
+
+.comparison-section .meteogram-scroll-container,
+.detail-section .meteogram-scroll-container {
+  margin-bottom: 10px;
+}
+
+@media (max-width: 768px) {
+  .five-day-summary-container {
+    grid-template-columns: 1fr;
+  }
+
+  .unified-modal-section {
+    padding-bottom: 15px;
+    margin-bottom: 15px;
+  }
+
+  .section-title {
+    font-size: 1rem;
+  }
+
+  .daily-summary-card {
+    padding: 12px;
+  }
+}
