@@ -1848,6 +1848,8 @@ document.addEventListener('DOMContentLoaded', () => {
   let lastMeteogramData = null;
   let meteogramChartInstance = null;
   let lastMeteogramLocation = null;
+  let meteogramRequest = 0;
+  let locationRequest = 0;
 
 
 const wmoIconMap = {
@@ -1860,15 +1862,16 @@ const wmoIconMap = {
   95: '⛈️', 96: '⛈️', 99: '⛈️'
 };
 
-document.getElementById('openMeteogramBtn').addEventListener('click', () => {
-  document.getElementById('meteogramModal').classList.remove('hidden');
+document.getElementById('searchLocationBtn').addEventListener('click', () => {
+  document.getElementById('unifiedLocationModal').classList.remove('hidden');
 });
 
-document.getElementById('closeMeteogramBtn').addEventListener('click', () => {
-  document.getElementById('meteogramModal').classList.add('hidden');
+document.getElementById('closeUnifiedModalBtn').addEventListener('click', () => {
+  document.getElementById('unifiedLocationModal').classList.add('hidden');
 });
 
 async function fetchMeteogramForCoords(latitude, longitude, locationName = '') {
+  const request = ++meteogramRequest;
   lastMeteogramLocation = { latitude, longitude, locationName };
   const modelParam = document.getElementById('meteogramModelSelect').value;
   const loadingEl = document.getElementById('meteogramLoading');
@@ -1881,15 +1884,26 @@ const [modelName, extraParams] = modelParam.split('&');
 
     const weatherRes = await fetch(url);
     const weatherData = await weatherRes.json();
+    if (!weatherRes.ok || weatherData.error) throw new Error(weatherData.reason || 'Error de Open-Meteo');
+    if (request !== meteogramRequest) return;
     weatherData.locationName = locationName;
     trimPastHours(weatherData);
 
     renderMeteogram(weatherData);
   } catch (err) {
-    alert('Error al obtener datos de predicción');
+    if (request === meteogramRequest) {
+      console.error(err);
+      alert('Error al obtener datos de predicción');
+    }
   } finally {
-    loadingEl.classList.add('hidden');
+    if (request === meteogramRequest) loadingEl.classList.add('hidden');
   }
+}
+
+function loadLocation(latitude, longitude, locationName) {
+  fetchMeteogramForCoords(latitude, longitude, locationName);
+  fetchCompareData(latitude, longitude, locationName);
+  fetchFiveDaySummary(latitude, longitude);
 }
 
 document.getElementById('meteogramModelSelect').addEventListener('change', () => {
@@ -1901,13 +1915,21 @@ document.getElementById('meteogramModelSelect').addEventListener('change', () =>
 
 document.getElementById('fetchMeteogramBtn').addEventListener('click', async () => {
   const query = document.getElementById('citySearchInput').value.trim();
-  if (!query) return;
+  if (!query) {
+    alert('Introduce una ciudad o coordenadas.');
+    return;
+  }
+  const request = ++locationRequest;
 
   const coordMatch = query.match(/^([-+]?\d+(?:\.\d+)?)\s*,\s*([-+]?\d+(?:\.\d+)?)$/);
   if (coordMatch) {
     const lat = parseFloat(coordMatch[1]);
     const lon = parseFloat(coordMatch[2]);
-    await fetchMeteogramForCoords(lat, lon, `Coordenadas manuales (${lat}, ${lon})`);
+    if (Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+      alert('Las coordenadas no son válidas.');
+      return;
+    }
+    loadLocation(lat, lon, `Coordenadas manuales (${lat}, ${lon})`);
     return;
   }
 
@@ -1917,6 +1939,8 @@ document.getElementById('fetchMeteogramBtn').addEventListener('click', async () 
   try {
     const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=5&language=es&format=json`);
     const geoData = await geoRes.json();
+    if (!geoRes.ok) throw new Error('Error de geocodificación');
+    if (request !== locationRequest) return;
 
     if (!geoData.results || geoData.results.length === 0) {
       alert('Población no encontrada');
@@ -1927,10 +1951,13 @@ document.getElementById('fetchMeteogramBtn').addEventListener('click', async () 
     const place = geoData.results.find(r => r.country_code === 'ES') || geoData.results[0];
     const placeName = [place.name, place.admin1, place.country].filter(Boolean).join(', ');
 
-    await fetchMeteogramForCoords(place.latitude, place.longitude, placeName);
+    loadLocation(place.latitude, place.longitude, placeName);
   } catch (err) {
-    alert('Error en la búsqueda geográfica');
-    loadingEl.classList.add('hidden');
+    if (request === locationRequest) {
+      console.error(err);
+      alert('Error en la búsqueda geográfica');
+      loadingEl.classList.add('hidden');
+    }
   }
 });
 
@@ -1940,15 +1967,18 @@ document.getElementById('useLocationBtn').addEventListener('click', () => {
     return;
   }
   const loadingEl = document.getElementById('meteogramLoading');
+  const request = ++locationRequest;
   loadingEl.classList.remove('hidden');
   navigator.geolocation.getCurrentPosition(
     async (pos) => {
+      if (request !== locationRequest) return;
       const lat = pos.coords.latitude;
       const lon = pos.coords.longitude;
       document.getElementById('citySearchInput').value = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
-      await fetchMeteogramForCoords(lat, lon, 'Ubicación GPS actual');
+      loadLocation(lat, lon, 'Ubicación GPS actual');
     },
     () => {
+      if (request !== locationRequest) return;
       loadingEl.classList.add('hidden');
       alert('No se pudo obtener la ubicación GPS.');
     },
@@ -2295,14 +2325,9 @@ function renderMeteogram(data) {
 
 });
 
-const compareModal = document.getElementById('modelCompareModal');
-  const openCompareBtn = document.getElementById('models-comparasion');
-  const closeCompareBtn = document.getElementById('closeCompareBtn');
-  const fetchCompareBtn = document.getElementById('fetchCompareBtn');
-  const compareUseLocationBtn = document.getElementById('compareUseLocationBtn');
-  const compareCitySearchInput = document.getElementById('compareCitySearchInput');
   const compareVariableSelect = document.getElementById('compareVariableSelect');
   const compareLoading = document.getElementById('compareLoading');
+  const fiveDaySummaryContainer = document.getElementById('fiveDaySummary');
 
   const COMPARE_MODELS = [
     { key: 'ecmwf_ifs', label: 'ECMWF' },
@@ -2316,20 +2341,11 @@ const compareModal = document.getElementById('modelCompareModal');
 
   let lastCompareCoords = null;
   let compareChartInstance = null;
-
-  if (openCompareBtn) {
-    openCompareBtn.addEventListener('click', () => {
-      compareModal.classList.remove('hidden');
-    });
-  }
-
-  if (closeCompareBtn) {
-    closeCompareBtn.addEventListener('click', () => {
-      compareModal.classList.add('hidden');
-    });
-  }
+  let compareRequest = 0;
+  let summaryRequest = 0;
 
   async function fetchCompareData(lat, lon, locationName = '') {
+    const request = ++compareRequest;
     lastCompareCoords = { lat, lon, locationName };
     compareLoading.classList.remove('hidden');
 
@@ -2341,13 +2357,17 @@ const compareModal = document.getElementById('modelCompareModal');
       const res = await fetch(url);
       const data = await res.json();
       if (!res.ok || data.error) throw new Error(data.reason || 'Error de Open-Meteo');
+      if (request !== compareRequest) return;
       data.locationName = locationName;
       trimPastHours(data);
       renderCompareChart(data, variable);
     } catch (err) {
-      alert('Error al obtener datos del comparador de modelos');
+      if (request === compareRequest) {
+        console.error(err);
+        alert('Error al obtener datos del comparador de modelos');
+      }
     } finally {
-      compareLoading.classList.add('hidden');
+      if (request === compareRequest) compareLoading.classList.add('hidden');
     }
   }
 
@@ -2371,12 +2391,7 @@ const compareModal = document.getElementById('modelCompareModal');
     });
     const colors = ['#38bdf8', '#fb546d', '#faeb15', '#1aed67', '#cf6edb', '#fb923c', '#14b8a6'];
     const modelValues = COMPARE_MODELS.map(model => hourly[`${variable}_${model.key}`] || []);
-    const meanValues = labels.map((_, index) => {
-      const values = modelValues
-        .map(series => series[index])
-        .filter(value => value !== null && value !== undefined && Number.isFinite(value));
-      return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
-    });
+    const meanValues = labels.map((_, index) => hourlyModelMean(hourly, variable, index));
 
     const totalHours = labels.length;
     const chartWidth = Math.max(800, totalHours * 20);
@@ -2463,66 +2478,179 @@ const compareModal = document.getElementById('modelCompareModal');
     });
   }
 
-  fetchCompareBtn.addEventListener('click', async () => {
-    const query = compareCitySearchInput.value.trim();
-    if (!query) {
-      if (lastCompareCoords) {
-        fetchCompareData(lastCompareCoords.lat, lastCompareCoords.lon, lastCompareCoords.locationName);
-      }
-      return;
-    }
-
-    const coordMatch = query.match(/^([-+]?\d+(?:\.\d+)?)\s*,\s*([-+]?\d+(?:\.\d+)?)$/);
-    if (coordMatch) {
-      const lat = parseFloat(coordMatch[1]);
-      const lon = parseFloat(coordMatch[2]);
-      await fetchCompareData(lat, lon, `Coordenadas manuales (${lat}, ${lon})`);
-      return;
-    }
-
-    compareLoading.classList.remove('hidden');
-    try {
-      const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=5&language=es&format=json`);
-      const geoData = await geoRes.json();
-
-      if (!geoData.results || geoData.results.length === 0) {
-        alert('Población no encontrada');
-        return;
-      }
-
-      const place = geoData.results.find(r => r.country_code === 'ES') || geoData.results[0];
-      const placeName = [place.name, place.admin1, place.country].filter(Boolean).join(', ');
-      await fetchCompareData(place.latitude, place.longitude, placeName);
-    } catch (err) {
-      alert('Error en la búsqueda geográfica');
-    } finally {
-      compareLoading.classList.add('hidden');
-    }
-  });
-
-  compareUseLocationBtn.addEventListener('click', () => {
-    if (!navigator.geolocation) {
-      alert('La geolocalización no está soportada por tu navegador.');
-      return;
-    }
-    compareLoading.classList.remove('hidden');
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const lat = pos.coords.latitude;
-        const lon = pos.coords.longitude;
-        compareCitySearchInput.value = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
-        await fetchCompareData(lat, lon, 'Ubicación GPS actual');
-      },
-      () => {
-        compareLoading.classList.add('hidden');
-        alert('No se pudo obtener la ubicación GPS.');
-      },
-      GEOLOCATION_OPTIONS
-    );
-  });
-
   compareVariableSelect.addEventListener('change', () => {
     if (lastCompareCoords) {
       fetchCompareData(lastCompareCoords.lat, lastCompareCoords.lon, lastCompareCoords.locationName);
     }
   });
+
+  function average(values) {
+    return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+  }
+
+  function hourlyModelMean(hourly, variable, index) {
+    return average(COMPARE_MODELS
+      .map(({ key }) => hourly[`${variable}_${key}`]?.[index])
+      .filter(Number.isFinite));
+  }
+
+  function summarizeHalfDay(hourly, day, startHour, offsetMs, now) {
+    const indices = hourly.time.reduce((result, time, index) => {
+      const hour = Number(time.slice(11, 13));
+      if (time.slice(0, 10) === day && hour >= startHour && hour < startHour + 12) result.push(index);
+      return result;
+    }, []);
+    const rainTotals = [];
+    const winds = [];
+    const gusts = [];
+    const directions = [];
+    const clouds = [];
+    const peak = variable => {
+      let result = null;
+      for (const index of indices) {
+        const time = hourly.time[index];
+        if (Date.parse(`${time}:00Z`) - offsetMs <= now) continue;
+        const value = hourlyModelMean(hourly, variable, index);
+        if (Number.isFinite(value) && (!result || value > result.value)) {
+          result = { value, time: time.slice(11, 16) };
+        }
+      }
+      return result;
+    };
+
+    COMPARE_MODELS.forEach(({ key }) => {
+      const values = variable => indices.map(index => hourly[`${variable}_${key}`]?.[index]);
+      const rain = values('precipitation');
+      if (rain.length && rain.every(Number.isFinite)) {
+        rainTotals.push(rain.reduce((sum, value) => sum + value, 0));
+      }
+      const wind = values('wind_speed_10m').filter(Number.isFinite);
+      const gust = values('wind_gusts_10m').filter(Number.isFinite);
+      const direction = values('wind_direction_10m').filter(Number.isFinite);
+      const cloud = values('cloud_cover').filter(Number.isFinite);
+      if (wind.length) winds.push(average(wind));
+      if (gust.length) gusts.push(average(gust));
+      if (cloud.length) clouds.push(average(cloud));
+      if (direction.length) {
+        const x = average(direction.map(value => Math.cos(value * Math.PI / 180)));
+        const y = average(direction.map(value => Math.sin(value * Math.PI / 180)));
+        if (Math.hypot(x, y) > 1e-6) directions.push(Math.atan2(y, x));
+      }
+    });
+
+    const rainyModels = rainTotals.filter(value => value > 0);
+    let direction = '—';
+    if (directions.length) {
+      const x = average(directions.map(Math.cos));
+      const y = average(directions.map(Math.sin));
+      if (Math.hypot(x, y) > 1e-6) {
+        const degrees = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+        direction = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSO', 'SO', 'OSO', 'O', 'ONO', 'NO', 'NNO'][Math.round(degrees / 22.5) % 16];
+      }
+    }
+    return {
+      rainPercent: rainTotals.length ? Math.round(100 * rainyModels.length / rainTotals.length) : null,
+      rainAmount: rainTotals.length ? (rainyModels.length ? average(rainyModels) : 0) : null,
+      rainModels: rainTotals.length,
+      rainyModels: rainyModels.length,
+      direction,
+      wind: average(winds),
+      gust: average(gusts),
+      windPeak: peak('wind_speed_10m'),
+      gustPeak: peak('wind_gusts_10m'),
+      cloud: average(clouds)
+    };
+  }
+
+  function getSummaryWeatherEmoji(half) {
+    if (!Number.isFinite(half.cloud) || !half.rainModels || !Number.isFinite(half.rainAmount)) {
+      return { emoji: '❔', label: 'Datos insuficientes de nubosidad o precipitación' };
+    }
+
+    if (half.rainyModels / half.rainModels >= 0.3 && half.rainAmount >= 0.5) {
+      return half.cloud < 70
+        ? { emoji: '🌦️', label: 'Precipitación con claros' }
+        : { emoji: '🌧️', label: 'Precipitación con nubosidad' };
+    }
+    if (half.cloud <= 10) return { emoji: '☀️', label: 'Despejado' };
+    if (half.cloud <= 25) return { emoji: '🌤️', label: 'Poco nuboso' };
+    if (half.cloud <= 50) return { emoji: '⛅', label: 'Nubes y claros' };
+    if (half.cloud < 90) return { emoji: '🌥️', label: 'Muy nuboso' };
+    return { emoji: '☁️', label: 'Cubierto' };
+  }
+
+  function getSummaryWindEmoji(half) {
+    if (half.wind >= 30 || half.gust >= 40) return { emoji: '💨', label: 'Viento fuerte' };
+    if (half.wind >= 15 || half.gust >= 30) return { emoji: '🍃', label: 'Viento apreciable' };
+    return null;
+  }
+
+  function renderFiveDaySummary(data) {
+    if (!data.daily?.time || !data.hourly?.time) throw new Error('Datos de resumen incompletos');
+    const format = (value, unit) => value === null ? '—' : `${value.toFixed(1)} ${unit}`;
+    const formatPeak = peak => peak ? `(${format(peak.value, 'km/h,')} ${peak.time})` : '(sin horas futuras con datos)';
+    const now = Date.now();
+    const offsetMs = (data.utc_offset_seconds || 0) * 1000;
+    const cards = data.daily.time.slice(0, 5).map((day, index) => {
+      const date = new Date(`${day}T12:00:00`);
+      const title = date.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' });
+      const temperatures = variable => COMPARE_MODELS
+        .map(model => data.daily[`${variable}_${model.key}`]?.[index])
+        .filter(Number.isFinite);
+      const min = average(temperatures('temperature_2m_min'));
+      const max = average(temperatures('temperature_2m_max'));
+      const summaries = [0, 12].map(start => summarizeHalfDay(data.hourly, day, start, offsetMs, now));
+      const coverage = summaries[0].rainModels === summaries[1].rainModels
+        ? `${summaries[0].rainModels} de ${COMPARE_MODELS.length} modelos con datos de precipitación disponibles`
+        : `Datos de precipitación: 00–12= ${summaries[0].rainModels} de ${COMPARE_MODELS.length} · 12–24= ${summaries[1].rainModels} de ${COMPARE_MODELS.length}`;
+      const halves = summaries.map((half, index) => {
+        const rain = half.rainPercent === null ? '—' : `${half.rainPercent}% · ${format(half.rainAmount, 'mm')}`;
+        const rainCount = half.rainModels
+          ? `${half.rainyModels} de ${half.rainModels} modelos indican precipitación`
+          : 'Sin datos de precipitación';
+        const weatherEmoji = getSummaryWeatherEmoji(half);
+        const windEmoji = getSummaryWindEmoji(half);
+        return `<div class="summary-half">
+          <div>
+            <div class="wind-half-label">${index === 0 ? '00:00–12:00' : '12:00–24:00'}</div>
+            <div>Precipitación: <strong class="rain-percentage">${rain}</strong></div>
+            <div class="summary-coverage">${rainCount}</div>
+            <div>Nubosidad: <strong>${format(half.cloud, '%')}</strong></div>
+            <div>Viento: <strong>${half.direction} ${format(half.wind, 'km/h')}</strong> ${formatPeak(half.windPeak)}</div>
+            <div>Rachas: <strong>${format(half.gust, 'km/h')}</strong> ${formatPeak(half.gustPeak)}</div>
+          </div>
+          <div class="summary-emoji">
+            <span role="img" aria-label="${weatherEmoji.label}" title="${weatherEmoji.label}">${weatherEmoji.emoji}</span>
+            ${windEmoji ? `<span role="img" aria-label="${windEmoji.label}" title="${windEmoji.label}">${windEmoji.emoji}</span>` : ''}
+          </div>
+        </div>`;
+      }).join('');
+      return `<article class="daily-summary-card">
+        <h3 class="daily-card-day">${title}</h3>
+        <div class="summary-coverage">${coverage}</div>
+        <div class="daily-info-row"><span>Mín / máx</span><strong><span class="temp-min">${format(min, '°C')}</span> / <span class="temp-max">${format(max, '°C')}</span></strong></div>
+        ${halves}
+      </article>`;
+    });
+    fiveDaySummaryContainer.innerHTML = cards.join('');
+    if (!cards.length) throw new Error('No hay días disponibles');
+  }
+
+  async function fetchFiveDaySummary(lat, lon) {
+    const request = ++summaryRequest;
+    fiveDaySummaryContainer.textContent = 'Cargando resumen de 5 días...';
+    const modelKeys = COMPARE_MODELS.map(model => model.key).join(',');
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_min,temperature_2m_max&hourly=precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover&models=${modelKeys}&timezone=auto&forecast_days=5`;
+    try {
+      const res = await fetch(url);
+      const data = await res.json();
+      if (!res.ok || data.error) throw new Error(data.reason || 'Error de Open-Meteo');
+      if (request === summaryRequest) renderFiveDaySummary(data);
+    } catch (err) {
+      if (request === summaryRequest) {
+        console.error('Error al obtener el resumen de 5 días:', err);
+        fiveDaySummaryContainer.textContent = 'No se pudo cargar el resumen de 5 días. Vuelve a intentarlo.';
+      }
+    }
+  }
+
