@@ -412,7 +412,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const vedurImage = document.getElementById("vedurImage");
       const vedurBase = "https://www.lennuilm.ee/wp-content/themes/lennuilm2020/data/wafc/wafc_";
       const vedurUrl = (hhmm) => {
-        const d = new Date().toISOString().slice(0, 10);
+        const date = new Date();
+        if (hhmm === "0600" || hhmm === "1200") date.setUTCDate(date.getUTCDate() - 1);
+        const d = date.toISOString().slice(0, 10);
         return `${vedurBase}${d}_${hhmm.slice(0, 2)}.png`;
       };
       vedurSelect.addEventListener("change", () => {
