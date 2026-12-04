@@ -474,10 +474,12 @@ async function run(capture) {
     stations.forEach((s, id) => state.stations.set(id, s));
     obs.forEach(o => state.obs.set(o.k, o));
     await setMeta('lastObsT', Math.max(newMax, state.meta.lastObsT || 0));
+    updateStorageInfo();
     refreshStationList();
 
     if (capture) {
       const list = [...stations.values()].filter(s => Number.isFinite(s.lat) && Number.isFinite(s.lon));
+      let captured = false;
       for (let i = 0; i < models.length; i++) {
         const m = models[i];
         setStatus(`Capturando ${m.label} (${i + 1}/${models.length}) para ${list.length} estaciones…`);
@@ -485,12 +487,18 @@ async function run(capture) {
           const recs = await captureModel(m, list, issued, i / models.length, 1 / models.length);
           await putMany('forecasts', recs);
           recs.forEach(r => state.forecasts.set(r.k, r));
+          if (recs.length) captured = true;
         } catch (e) {
           warnings.push(`${m.label}: ${e.message}`);
           if (e.fatal) break;
         }
       }
-      await setMeta('lastCapture', Date.now());
+      if (captured) {
+        await setMeta('lastCapture', Date.now());
+        await setMeta('lastCaptureApprox', false);
+      } else {
+        warnings.push('No se guardó ninguna predicción nueva.');
+      }
     }
 
     const archived = await archiveOldForecasts(issued);
@@ -506,13 +514,12 @@ async function run(capture) {
   }
 }
 
-function captureAgeHtml() {
-  const t = state.meta.lastCapture;
+function ageHtml(t, limitH, label) {
   if (!t) return '';
   const mins = Math.max(0, Math.floor((Date.now() - t) / 60000));
   const txt = `hace ${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, '0')}m`;
-  return mins >= 600
-    ? ` <span class="capture-old" title="Han pasado más de 10 h desde la última captura">⚠️ ${txt}</span>`
+  return Date.now() - t >= limitH * H
+    ? ` <span class="capture-old" title="Han pasado al menos ${limitH} h desde ${label}">⚠️ ${txt}</span>`
     : ` <span class="capture-age">(${txt})</span>`;
 }
 
@@ -525,14 +532,16 @@ function updateStorageInfo() {
     `${state.obs.size} observaciones horarias`,
     `${state.archive.size} filas de errores archivados (${archivedN} comparaciones de precipitación)`
   ];
-  if (state.meta.lastCapture) parts.push(`última captura: ${new Date(state.meta.lastCapture).toLocaleString('es-ES')} (hora local)<span id="capture-age">${captureAgeHtml()}</span>`);
-  if (state.meta.lastObsT) parts.push(`última observación de AEMET: ${fmtTimeBoth(state.meta.lastObsT)}`);
+  if (state.meta.lastCapture) parts.push(`última captura de predicción${state.meta.lastCaptureApprox ? ' (hora aproximada)' : ''}: ${new Date(state.meta.lastCapture).toLocaleString('es-ES')} (hora local)<span id="capture-age">${ageHtml(state.meta.lastCapture, 36, 'la última captura')}</span>`);
+  if (state.meta.lastObsT) parts.push(`última observación de AEMET: ${fmtTimeBoth(state.meta.lastObsT)}<span id="obs-age">${ageHtml(state.meta.lastObsT, 10, 'la última observación de AEMET')}</span>`);
   $('storage-info').innerHTML = parts.join(' · ');
 }
 
 setInterval(() => {
-  const el = document.getElementById('capture-age');
-  if (el) el.innerHTML = captureAgeHtml();
+  const capture = $('capture-age');
+  const obs = $('obs-age');
+  if (capture) capture.innerHTML = ageHtml(state.meta.lastCapture, 36, 'la última captura');
+  if (obs) obs.innerHTML = ageHtml(state.meta.lastObsT, 10, 'la última observación de AEMET');
 }, 30000);
 
 /* ---------- Estadísticas ---------- */
@@ -835,6 +844,7 @@ function renderVarTab(tab) {
   if (tab === 'temp') {
     html += '<div class="variant-row"><label>Corrección de altitud aplicada a los modelos (AEMET nunca se corrige): '
       + `<select id="temp-variant">${vars.map(x => `<option value="${x.id}"${x.id === v.id ? ' selected' : ''}>${x.label}</option>`).join('')}</select></label></div>`;
+    html += '<p class="empty-note">Open-Meteo ya ajusta por defecto la temperatura a la altitud del terreno que estima para las coordenadas. «Sin corrección» usa ese valor tal cual; las otras opciones aplican un ajuste adicional aproximado por la diferencia entre esa altitud y la de la estación AEMET. No garantiza una mejora: compáralas para valorar su efecto. La observación de AEMET no se modifica. La opción T850 estima el gradiente suponiendo 1500 m para 850 hPa y usa el gradiente fijo si no puede calcularlo.</p>';
   }
   if (!rankModels(stats).length) {
     host.innerHTML = html + noDataHtml();
@@ -876,7 +886,7 @@ function renderSummary() {
     return { tab, v, rank: rankModels(modelStats(v.id, lb)) };
   });
   const issues = new Set([...state.forecasts.values()].map(f => f.issued));
-  let html = `<div class="tab-info"><h3>Resumen global · ${leadLabel(lb)}</h3></div>`;
+  let html = `<div class="tab-info"><h3>Resumen global · todas las estaciones · ${leadLabel(lb)}</h3></div>`;
   if (!shown.some(x => x.rank.length)) {
     host.innerHTML = html + noDataHtml();
     return;
@@ -888,6 +898,19 @@ function renderSummary() {
   }).join('');
   html += `<div class="table-scroll"><table class="comparison-table"><thead><tr><th>Variable</th><th>Más cercano (MAE)</th><th>Más alejado (MAE)</th><th>Muestras</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   html += `<p class="empty-note">Temperatura mostrada con «${VAR_BY_ID.get(state.tempVariant).label}». Capturas de predicciones guardadas sin archivar: ${issues.size}.</p>`;
+  const altRows = shown.map(({ tab, v }) => {
+    const cells = ALT_BANDS.map(b => {
+      const rank = rankModels(modelStats(v.id, lb, r => altBandOfRow(r) === b.id));
+      if (!rank.length) return '<td>—</td>';
+      const best = rank[0];
+      const tied = rank.filter(([, s]) => Math.abs(mae(s) - mae(best[1])) < 1e-9);
+      return `<td>${tied.map(([model, s]) => `${esc(modelLabel(model))} (${fmt(mae(s), 2)} ${v.unit}; n=${s.n})`).join('<br>')}</td>`;
+    }).join('');
+    return `<tr><td>${TAB_TITLES[tab].split(' (')[0]}</td>${cells}</tr>`;
+  }).join('');
+  html += '<h4 class="section-title">Resumen global por altitud de las estaciones</h4>';
+  html += '<p class="empty-note">Modelo con menor error medio absoluto (MAE) por variable y tramo; n indica sus comparaciones. Se excluyen estaciones sin altitud o por debajo de 0 m. Los modelos pueden tener distinto número de muestras.</p>';
+  html += `<div class="table-scroll"><table class="comparison-table"><thead><tr><th>Variable</th>${ALT_BANDS.map(b => `<th>${b.id}</th>`).join('')}</tr></thead><tbody>${altRows}</tbody></table></div>`;
   html += '<div class="charts-row"><div class="chart-box"><h4 class="section-title">Mejor modelo por estación (todas las variables)</h4><canvas id="summary-pie"></canvas></div></div>';
   host.innerHTML = html;
 
@@ -956,7 +979,8 @@ const unpackArr = a => Float32Array.from(a, x => (x === null ? NaN : x));
 function exportJson() {
   const pack = f => ({ ...f, elev: Number.isFinite(f.elev) ? f.elev : null, t2: packArr(f.t2), t850: packArr(f.t850), pr: packArr(f.pr), ws: packArr(f.ws), wg: packArr(f.wg), wd: packArr(f.wd) });
   const parts = [
-    '{"version":1,"stations":[', jsonChunks([...state.stations.values()], s => ({ ...s, alt: Number.isFinite(s.alt) ? s.alt : null })),
+    '{"version":1,"meta":', JSON.stringify({ lastCapture: state.meta.lastCapture, lastCaptureApprox: !!state.meta.lastCaptureApprox, lastObsT: state.meta.lastObsT }),
+    ',"stations":[', jsonChunks([...state.stations.values()], s => ({ ...s, alt: Number.isFinite(s.alt) ? s.alt : null })),
     '],"archive":[', jsonChunks([...state.archive.values()]),
     '],"obs":[', jsonChunks([...state.obs.values()]),
     '],"forecasts":[', jsonChunks([...state.forecasts.values()], pack, 200),
@@ -1030,6 +1054,29 @@ async function importJson(text) {
   await putMany('obs', d.obs || []);
   await putMany('forecasts', forecasts);
   await putMany('archive', archive);
+  const meta = d.meta || {};
+  let latestCapture = Number.isFinite(state.meta.lastCapture) ? state.meta.lastCapture : 0;
+  let approximate = !!state.meta.lastCaptureApprox;
+  if (Number.isFinite(meta.lastCapture) && (meta.lastCapture > latestCapture
+      || (meta.lastCapture === latestCapture && approximate && !meta.lastCaptureApprox))) {
+    latestCapture = meta.lastCapture;
+    approximate = !!meta.lastCaptureApprox;
+  }
+  for (const f of forecasts) {
+    if (Number.isFinite(f.issued) && f.issued > latestCapture) {
+      latestCapture = f.issued;
+      approximate = true;
+    }
+  }
+  let latestObs = Number.isFinite(state.meta.lastObsT) ? state.meta.lastObsT : 0;
+  if (Number.isFinite(meta.lastObsT)) latestObs = Math.max(latestObs, meta.lastObsT);
+  for (const o of d.obs || []) {
+    if (Number.isFinite(o.t)) latestObs = Math.max(latestObs, o.t);
+  }
+  const importedMeta = [];
+  if (latestCapture) importedMeta.push({ k: 'lastCapture', v: latestCapture }, { k: 'lastCaptureApprox', v: approximate });
+  if (latestObs) importedMeta.push({ k: 'lastObsT', v: latestObs });
+  await putMany('meta', importedMeta);
   await loadAll();
 }
 
@@ -1058,7 +1105,7 @@ async function handleImport(file) {
 
 function initControls() {
   const saved = JSON.parse(localStorage.getItem('analysis.models') || 'null');
-  $('models-select').innerHTML = '<span>Modelos:</span>' + MODELS.map(m => {
+  $('models-select').innerHTML = '<span>Modelos a capturar (recomendado seleccionar solo 3 por captura, para no sobrecargar Open-Meteo API, con una pausa de 60 minutos entre capturas):</span>' + MODELS.map(m => {
     const on = saved ? saved.includes(m.key) : m.def;
     return `<label class="model-check"><input type="checkbox" data-model="${m.key}"${on ? ' checked' : ''}><span class="model-dot" style="background:${m.color}"></span>${m.label}</label>`;
   }).join('');
