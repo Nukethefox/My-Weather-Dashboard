@@ -2330,7 +2330,7 @@ function renderMeteogram(data) {
   const fiveDaySummaryContainer = document.getElementById('fiveDaySummary');
 
   const COMPARE_MODELS = [
-    { key: 'ecmwf_ifs', label: 'ECMWF' },
+    { key: 'ecmwf_ifs', label: 'ECMWF IFS' },
     { key: 'dwd_icon_seamless', label: 'ICON' },
     { key: 'meteofrance_seamless', label: 'ARPEGE-AROME' },
     { key: 'ncep_gfs_seamless', label: 'GFS' },
@@ -2494,10 +2494,10 @@ function renderMeteogram(data) {
       .filter(Number.isFinite));
   }
 
-  function summarizeHalfDay(hourly, day, startHour, offsetMs, now) {
+  function summarizePeriod(hourly, day, startHour, offsetMs, now) {
     const indices = hourly.time.reduce((result, time, index) => {
       const hour = Number(time.slice(11, 13));
-      if (time.slice(0, 10) === day && hour >= startHour && hour < startHour + 12) result.push(index);
+      if (time.slice(0, 10) === day && hour >= startHour && hour < startHour + 8) result.push(index);
       return result;
     }, []);
     const rainTotals = [];
@@ -2588,7 +2588,7 @@ function renderMeteogram(data) {
   function renderFiveDaySummary(data) {
     if (!data.daily?.time || !data.hourly?.time) throw new Error('Datos de resumen incompletos');
     const format = (value, unit) => value === null ? '—' : `${value.toFixed(1)} ${unit}`;
-    const formatPeak = peak => peak ? `(${format(peak.value, 'km/h,')} ${peak.time})` : '(sin horas futuras con datos)';
+    const formatPeak = peak => peak ? `(${format(peak.value, 'km/h,')} ${peak.time})` : '';
     const now = Date.now();
     const offsetMs = (data.utc_offset_seconds || 0) * 1000;
     const cards = data.daily.time.slice(0, 5).map((day, index) => {
@@ -2599,20 +2599,21 @@ function renderMeteogram(data) {
         .filter(Number.isFinite);
       const min = average(temperatures('temperature_2m_min'));
       const max = average(temperatures('temperature_2m_max'));
-      const summaries = [0, 12].map(start => summarizeHalfDay(data.hourly, day, start, offsetMs, now));
-      const coverage = summaries[0].rainModels === summaries[1].rainModels
-        ? `${summaries[0].rainModels} de ${COMPARE_MODELS.length} modelos con datos de precipitación disponibles`
-        : `Datos de precipitación: 00–12= ${summaries[0].rainModels} de ${COMPARE_MODELS.length} · 12–24= ${summaries[1].rainModels} de ${COMPARE_MODELS.length}`;
-      const halves = summaries.map((half, index) => {
+      const periods = ['00–08', '08–16', '16–24'];
+      const summaries = [0, 8, 16].map(start => summarizePeriod(data.hourly, day, start, offsetMs, now));
+      const coverage = summaries.every(summary => summary.rainModels === summaries[0].rainModels)
+        ? `${summaries[0].rainModels} de ${COMPARE_MODELS.length} modelos con datos disponibles`
+        : `Modelos con datos: ${summaries.map((summary, i) => `${periods[i]}= ${summary.rainModels} de ${COMPARE_MODELS.length}`).join(' · ')}`;
+      const periodCards = summaries.map((half, index) => {
         const rain = half.rainPercent === null ? '—' : `${half.rainPercent}% · ${format(half.rainAmount, 'mm')}`;
         const rainCount = half.rainModels
-          ? `${half.rainyModels} de ${half.rainModels} modelos indican precipitación`
+          ? `indicada por ${half.rainyModels} de ${half.rainModels} modelos`
           : 'Sin datos de precipitación';
         const weatherEmoji = getSummaryWeatherEmoji(half);
         const windEmoji = getSummaryWindEmoji(half);
         return `<div class="summary-half">
           <div>
-            <div class="wind-half-label">${index === 0 ? '00:00–12:00' : '12:00–24:00'}</div>
+            <div class="wind-half-label">${periods[index].replace('–', ':00–')}:00</div>
             <div>Precipitación: <strong class="rain-percentage">${rain}</strong></div>
             <div class="summary-coverage">${rainCount}</div>
             <div>Nubosidad: <strong>${format(half.cloud, '%')}</strong></div>
@@ -2629,7 +2630,7 @@ function renderMeteogram(data) {
         <h3 class="daily-card-day">${title}</h3>
         <div class="summary-coverage">${coverage}</div>
         <div class="daily-info-row"><span>Mín / máx</span><strong><span class="temp-min">${format(min, '°C')}</span> / <span class="temp-max">${format(max, '°C')}</span></strong></div>
-        ${halves}
+        ${periodCards}
       </article>`;
     });
     fiveDaySummaryContainer.innerHTML = cards.join('');

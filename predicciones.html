@@ -131,7 +131,7 @@
       <div class="unified-modal-section summary-section">
         <h2 class="section-title">Resumen de 5 días</h2>
         <p class="summary-explanation">Medias de los modelos disponibles. Precipitación: porcentaje de modelos que indican precipitación, y acumulado medio de los que la indican.<br>Viento: entre paréntesis aparece el pico máximo y a que hora se da.</p>
-        <p class="summary-explanation">Los iconos son orientativos: los de precipitación aparecen cuando al menos un 30 % de modelos preveen lluvia con 0,5 mm de media entre ellos. Los iconos de viento y rachas tienen en cuenta medias de cada mitad del día, no picos puntuales.</p>
+        <p class="summary-explanation">Los iconos son orientativos: los de precipitación aparecen cuando al menos un 30 % de modelos preveen precipitación con 0,5 mm de media entre ellos. Los iconos de viento y rachas tienen en cuenta medias de cada franja de ocho horas, no picos puntuales.</p>
         <div id="fiveDaySummary" class="five-day-summary-container">
           Busca una ubicación para ver el resumen.
         </div>
@@ -167,13 +167,13 @@
             <option value="MeteoTable">Tabla detallada</option>
           </select>
           <select id="meteogramModelSelect" class="meteogramModelSelect">
-            <option value="ecmwf_ifs&forecast_days=10">ECMWF</option>
-            <option value="dwd_icon_seamless">ICON-EU</option>
+            <option value="ecmwf_ifs&forecast_days=10">ECMWF IFS</option>
+            <option value="dwd_icon_seamless">ICON</option>
             <option value="meteofrance_seamless&forecast_days=4">ARPEGE-AROME</option>
             <option value="ncep_gfs_seamless">GFS</option>
             <option value="ukmo_seamless">UKMO</option>
             <option value="cmc_gem_seamless">GEM</option>
-            <option value="jma_seamless">JMA GSM</option>
+            <option value="jma_seamless">JMA</option>
           </select>
         </div>
         <div id="meteogramLoading" class="meteogram-loading hidden">Cargando datos...</div>
