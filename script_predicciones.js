@@ -4,7 +4,6 @@ const GEOLOCATION_OPTIONS = {
   timeout: 10000
 };
 
-// Quita las horas ya pasadas (Open-Meteo devuelve desde las 00:00 del día): la primera hora es la siguiente a la actual.
 function trimPastHours(data) {
   const hourly = data && data.hourly;
   if (!hourly || !Array.isArray(hourly.time)) return data;
@@ -1879,7 +1878,7 @@ async function fetchMeteogramForCoords(latitude, longitude, locationName = '') {
 
   try {
 const [modelName, extraParams] = modelParam.split('&');
-    let url = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset&hourly=temperature_2m,dew_point_2m,apparent_temperature,precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m,temperature_850hPa,cloud_cover,weather_code&models=${modelName}&cell_selection=nearest&timezone=auto`;
+    let url = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset&hourly=temperature_2m,dew_point_2m,apparent_temperature,rain,showers,relative_humidity_2m,visibility,snowfall,snow_depth,wind_speed_10m,wind_direction_10m,wind_gusts_10m,temperature_850hPa,cloud_cover,weather_code&models=${modelName}&cell_selection=nearest&timezone=auto`;
     if (extraParams) url += `&${extraParams}`;
 
     const weatherRes = await fetch(url);
@@ -2049,49 +2048,78 @@ function renderMeteogramChart(data) {
     canvas.height = fixedHeight;
   }
 
+  const datasets = [
+    {
+      label: 'Lluvia (mm)',
+      data: hourly.time.map((_, idx) => {
+        const rain = hourly.rain?.[idx] ?? 0;
+        const showers = hourly.showers?.[idx] ?? 0;
+        return rain + showers;
+      }),
+      backgroundColor: 'rgba(56, 189, 248, 0.6)',
+      borderColor: '#38bdf8',
+      borderWidth: 1,
+      yAxisID: 'yRain',
+      type: 'bar'
+    },
+    {
+      label: 'Nieve (mm)',
+      data: hourly.snowfall || [],
+      backgroundColor: 'rgba(200, 240, 255, 0.5)',
+      borderColor: 'rgba(200, 240, 255, 0.8)',
+      borderWidth: 1,
+      yAxisID: 'ySnow',
+      type: 'bar'
+    },
+    {
+      label: 'Temperatura 2m (°C)',
+      data: hourly.temperature_2m,
+      borderColor: '#ef4444',
+      backgroundColor: '#ef4444',
+      borderWidth: 2,
+      pointRadius: 2,
+      tension: 0.3,
+      yAxisID: 'yTemp',
+      type: 'line'
+    },
+    {
+      label: 'Temperatura sensación (°C)',
+      data: hourly.apparent_temperature,
+      borderColor: '#efb044',
+      backgroundColor: '#efb044',
+      borderWidth: 2,
+      pointRadius: 2,
+      tension: 0.3,
+      yAxisID: 'yTemp',
+      type: 'line'
+    }
+  ];
+
+  if (hourly.temperature_850hPa && hourly.temperature_850hPa.length > 0) {
+    datasets.push({
+      label: 'Temperatura 850hPa (°C)',
+      data: hourly.temperature_850hPa,
+      borderColor: '#8b5cf6',
+      backgroundColor: '#8b5cf6',
+      borderWidth: 2,
+      pointRadius: 2,
+      tension: 0.3,
+      yAxisID: 'yTemp',
+      type: 'line'
+    });
+  }
+
   meteogramChartInstance = new Chart(ctx, {
     type: 'bar',
     data: {
       labels: labels,
-      datasets: [
-        {
-          label: 'Precipitación (mm)',
-          data: hourly.precipitation,
-          backgroundColor: 'rgba(56, 189, 248, 0.6)',
-          borderColor: '#38bdf8',
-          borderWidth: 1,
-          yAxisID: 'yPrecip',
-          type: 'bar'
-        },
-        {
-          label: 'Temperatura 2m (°C)',
-          data: hourly.temperature_2m,
-          borderColor: '#ef4444',
-          backgroundColor: '#ef4444',
-          borderWidth: 2,
-          pointRadius: 2,
-          tension: 0.3,
-          yAxisID: 'yTemp',
-          type: 'line'
-        },
-        {
-          label: 'Temperatura sensación (°C)',
-          data: hourly.apparent_temperature,
-          borderColor: '#efb044',
-          backgroundColor: '#efb044',
-          borderWidth: 2,
-          pointRadius: 2,
-          tension: 0.3,
-          yAxisID: 'yTemp',
-          type: 'line'
-        }
-      ]
+      datasets: datasets
     },
     options: {
       responsive: false,
       maintainAspectRatio: false,
       layout: {
-        padding: { top: 30 }
+        padding: { top: 30, left: 60 }
       },
       scales: {
         x: {
@@ -2116,16 +2144,24 @@ function renderMeteogramChart(data) {
         yTemp: {
           type: 'linear',
           position: 'left',
-          title: { display: true, text: 'Temperatura 2m (°C)', color: '#ef4444' },
+          title: { display: true, text: 'Temperatura (°C)', color: '#ef4444' },
           ticks: { color: '#ef4444' },
           grid: { color: '#334155' }
         },
-        yPrecip: {
+        yRain: {
           type: 'linear',
-          position: 'right',
+          position: 'left',
           beginAtZero: true,
-          title: { display: true, text: 'Precipitación (mm)', color: '#38bdf8' },
+          title: { display: true, text: 'Lluvia (mm)', color: '#38bdf8' },
           ticks: { color: '#38bdf8' },
+          grid: { drawOnChartArea: false }
+        },
+        ySnow: {
+          type: 'linear',
+          position: 'left',
+          beginAtZero: true,
+          title: { display: true, text: 'Nieve (mm)', color: 'rgba(200, 240, 255, 0.8)' },
+          ticks: { color: 'rgba(200, 240, 255, 0.8)' },
           grid: { drawOnChartArea: false }
         }
       },
@@ -2259,13 +2295,21 @@ function renderMeteogram(data) {
     { label: 'General', values: hourly.weather_code.map(code => code == null ? '--' : `<span class="weather-icon">${wmoIconMap[code] || '❓'}</span>`) },
     { label: 'ºC a 2m', values: hourly.temperature_2m.map(v => formatValue(v, '°')) },
     { label: 'ºC sensación', values: hourly.apparent_temperature.map(v => formatValue(v, '°')) },
-    { label: 'ºC punto de rocío', values: hourly.dew_point_2m.map(v => formatValue(v, '°')) },
     { label: 'ºC a 850 hPa', values: hourly.temperature_850hPa.map(v => formatValue(v, '°')) },
+    { label: 'ºC punto de rocío', values: hourly.dew_point_2m.map(v => formatValue(v, '°')) },
+    { label: '% Humedad', values: hourly.relative_humidity_2m.map(v => formatValue(v, '%')) },
     { label: 'Dirección media del viento', values: hourly.wind_direction_10m.map(v => v == null ? '--' : `${v}° ${getWindArrow(v)}`) },
     { label: 'Velocidad media del viento', values: hourly.wind_speed_10m.map(v => formatValue(v, ' km/h')) },
     { label: 'Ráfagas de viento medias', values: hourly.wind_gusts_10m.map(v => formatValue(v, ' km/h')) },
     { label: '% Cobertura nubes', values: hourly.cloud_cover.map(v => formatValue(v, '%')) },
-    { label: 'Precipitación esperada', values: hourly.precipitation.map(v => formatValue(v, ' mm')) }
+    { label: 'Visibilidad', values: hourly.visibility.map(v => formatValue(v, ' m')) },
+    { label: 'Lluvia esperada', values: hourly.time.map((_, idx) => {
+      const rain = hourly.rain?.[idx] ?? 0;
+      const showers = hourly.showers?.[idx] ?? 0;
+      return formatValue(rain + showers, ' mm');
+    }) },
+    { label: 'Snowfall', values: hourly.snowfall.map(v => formatValue(v, ' mm')) },
+    { label: 'Snowdepth', values: hourly.snow_depth.map(v => formatValue(v, ' cm')) }
   ];
 
   rowsData.forEach(r => {
@@ -2351,7 +2395,11 @@ function renderMeteogram(data) {
 
     const variable = compareVariableSelect.value;
     const modelKeys = COMPARE_MODELS.map(m => m.key).join(',');
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=${variable}&models=${modelKeys}&timezone=auto`;
+    let urlVariable = variable;
+    if (variable === 'rain') {
+      urlVariable = 'rain,showers';
+    }
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=${urlVariable}&models=${modelKeys}&timezone=auto`;
 
     try {
       const res = await fetch(url);
@@ -2390,7 +2438,18 @@ function renderMeteogram(data) {
         : `${hour}:00`;
     });
     const colors = ['#38bdf8', '#fb546d', '#faeb15', '#1aed67', '#cf6edb', '#fb923c', '#14b8a6'];
-    const modelValues = COMPARE_MODELS.map(model => hourly[`${variable}_${model.key}`] || []);
+    let modelValues;
+    if (variable === 'rain') {
+      modelValues = COMPARE_MODELS.map(model => 
+        hourly.time.map((_, idx) => {
+          const rain = hourly[`rain_${model.key}`]?.[idx] ?? 0;
+          const showers = hourly[`showers_${model.key}`]?.[idx] ?? 0;
+          return Number.isFinite(rain) && Number.isFinite(showers) ? rain + showers : null;
+        })
+      );
+    } else {
+      modelValues = COMPARE_MODELS.map(model => hourly[`${variable}_${model.key}`] || []);
+    }
     const meanValues = labels.map((_, index) => hourlyModelMean(hourly, variable, index));
 
     const totalHours = labels.length;
@@ -2404,11 +2463,17 @@ function renderMeteogram(data) {
 
     const variableLabels = {
       temperature_2m: 'Temperatura 2m (°C)',
-      precipitation: 'Precipitación (mm)',
+      apparent_temperature: 'Sensación térmica (°C)',
+      temperature_850hPa: 'Temperatura 850hpa (°C)',
+      dew_point_2m: 'Punto de rocío (°C)',
+      relative_humidity_2m: '% Humedad relativa',
       wind_speed_10m: 'Viento (km/h)',
-      wind_gusts_10m: 'Rachas de viento (km/h)',
-      cloud_cover: 'Nubosidad (%)',
-      dew_point_2m: 'Punto de rocío (°C)'
+      wind_gusts_10m: 'Ráfagas viento (km/h)',
+      cloud_cover: 'Cobertura de nubes (%)',
+      visibility: 'Visibilidad (m)',
+      rain: 'Lluvia (mm)',
+      snowfall: 'Snowfall (mm)',
+      snow_depth: 'Snowdepth (cm)'
     };
 
     const datasets = COMPARE_MODELS.map((model, index) => ({
@@ -2460,7 +2525,10 @@ function renderMeteogram(data) {
             },
             ticks: { color: '#cbd5e1' },
             grid: { color: 'rgba(255, 255, 255, 0.1)' },
-            ...(variable === 'precipitation' ? { beginAtZero: true } : {}),
+            ...(variable === 'rain' ? { beginAtZero: true } : {}),
+            ...(variable === 'snowfall' ? { beginAtZero: true } : {}),
+            ...(variable === 'snow_depth' ? { beginAtZero: true } : {}),
+            ...(variable === 'relative_humidity_2m' ? { min: 0, max: 100 } : {}),
             ...(variable === 'cloud_cover' ? { min: 0, max: 100 } : {})
           }
         },
@@ -2489,6 +2557,15 @@ function renderMeteogram(data) {
   }
 
   function hourlyModelMean(hourly, variable, index) {
+    if (variable === 'rain') {
+      return average(COMPARE_MODELS
+        .map(({ key }) => {
+          const rain = hourly[`rain_${key}`]?.[index] ?? 0;
+          const showers = hourly[`showers_${key}`]?.[index] ?? 0;
+          return Number.isFinite(rain) && Number.isFinite(showers) ? rain + showers : NaN;
+        })
+        .filter(Number.isFinite));
+    }
     return average(COMPARE_MODELS
       .map(({ key }) => hourly[`${variable}_${key}`]?.[index])
       .filter(Number.isFinite));
@@ -2500,11 +2577,27 @@ function renderMeteogram(data) {
       if (time.slice(0, 10) === day && hour >= startHour && hour < startHour + 8) result.push(index);
       return result;
     }, []);
+    const endHourIndex = hourly.time.findIndex(time => {
+      const timeDay = time.slice(0, 10);
+      const hour = Number(time.slice(11, 13));
+      const targetHour = startHour + 8;
+      if (targetHour === 24) {
+        return false;
+      }
+      if (timeDay === day && hour === targetHour) return true;
+      return false;
+    });
     const rainTotals = [];
     const winds = [];
     const gusts = [];
     const directions = [];
     const clouds = [];
+    const visibilities = [];
+    const snowfalls = [];
+    const snowDepths = [];
+    const thunderstormCodes = new Set([95, 96, 99, 97]);
+    const thunderstormModels = [];
+    
     const peak = variable => {
       let result = null;
       for (const index of indices) {
@@ -2520,22 +2613,44 @@ function renderMeteogram(data) {
 
     COMPARE_MODELS.forEach(({ key }) => {
       const values = variable => indices.map(index => hourly[`${variable}_${key}`]?.[index]);
-      const rain = values('precipitation');
-      if (rain.length && rain.every(Number.isFinite)) {
-        rainTotals.push(rain.reduce((sum, value) => sum + value, 0));
+      const rain = values('rain');
+      const showers = values('showers');
+      const rainTotal = rain.map((r, i) => {
+        const rainVal = r ?? 0;
+        const showersVal = showers[i] ?? 0;
+        return rainVal + showersVal;
+      });
+      if (rainTotal.length && rainTotal.every(Number.isFinite)) {
+        rainTotals.push(rainTotal.reduce((sum, value) => sum + value, 0));
       }
       const wind = values('wind_speed_10m').filter(Number.isFinite);
       const gust = values('wind_gusts_10m').filter(Number.isFinite);
       const direction = values('wind_direction_10m').filter(Number.isFinite);
       const cloud = values('cloud_cover').filter(Number.isFinite);
+      const visibility = values('visibility').filter(Number.isFinite);
+      const snowfall = values('snowfall').filter(Number.isFinite);
+      const snowDepth = values('snow_depth').filter(Number.isFinite);
+      
       if (wind.length) winds.push(average(wind));
       if (gust.length) gusts.push(average(gust));
       if (cloud.length) clouds.push(average(cloud));
+      if (visibility.length) visibilities.push(average(visibility));
+      if (snowfall.length) snowfalls.push(snowfall.reduce((sum, value) => sum + value, 0));
+      if (endHourIndex !== -1 && hourly[`snow_depth_${key}`]?.[endHourIndex] !== undefined) {
+        snowDepths.push(hourly[`snow_depth_${key}`][endHourIndex]);
+      } else if (snowDepth.length) {
+        snowDepths.push(snowDepth[snowDepth.length - 1]);
+      }
+      
       if (direction.length) {
         const x = average(direction.map(value => Math.cos(value * Math.PI / 180)));
         const y = average(direction.map(value => Math.sin(value * Math.PI / 180)));
         if (Math.hypot(x, y) > 1e-6) directions.push(Math.atan2(y, x));
       }
+      
+      const weatherCodes = values('weather_code');
+      const hasThunderstorm = weatherCodes.some(code => thunderstormCodes.has(code));
+      if (hasThunderstorm) thunderstormModels.push(key);
     });
 
     const rainyModels = rainTotals.filter(value => value > 0);
@@ -2548,6 +2663,24 @@ function renderMeteogram(data) {
         direction = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSO', 'SO', 'OSO', 'O', 'ONO', 'NO', 'NNO'][Math.round(degrees / 22.5) % 16];
       }
     }
+    
+    const thunderstormPercent = COMPARE_MODELS.length > 0 ? Math.round(100 * thunderstormModels.length / COMPARE_MODELS.length) : 0;
+    
+    const visibilityWithHour = indices.map(index => {
+      const time = hourly.time[index];
+      const values = variable => COMPARE_MODELS.map(model => hourly[`${variable}_${model.key}`]?.[index]).filter(Number.isFinite);
+      const visibility = values('visibility');
+      return { value: visibility.length ? average(visibility) : null, time: time.slice(11, 16) };
+    });
+    const visibility_min = visibilityWithHour.length && visibilityWithHour.some(v => v.value !== null)
+      ? visibilityWithHour.reduce((min, current) => (current.value !== null && (!min.value || current.value < min.value)) ? current : min)
+      : null;
+    
+    const snowfall_avg = snowfalls.length > 0 ? average(snowfalls) : null;
+    const hasSnowfall = snowfalls.some(sf => sf > 0.1);
+    const snow_depth_avg = snowDepths.length > 0 ? average(snowDepths) : null;
+    const snowfallPeak = peak('snowfall');
+    
     return {
       rainPercent: rainTotals.length ? Math.round(100 * rainyModels.length / rainTotals.length) : null,
       rainAmount: rainTotals.length ? (rainyModels.length ? average(rainyModels) : 0) : null,
@@ -2558,13 +2691,21 @@ function renderMeteogram(data) {
       gust: average(gusts),
       windPeak: peak('wind_speed_10m'),
       gustPeak: peak('wind_gusts_10m'),
-      cloud: average(clouds)
+      cloud: average(clouds),
+      visibility: average(visibilities),
+      visibility_min: visibility_min,
+      snowfall_avg: snowfall_avg,
+      hasSnowfall: hasSnowfall,
+      snow_depth_avg: snow_depth_avg,
+      snowfallPeak: snowfallPeak,
+      thunderstormPercent: thunderstormPercent >= 5 ? thunderstormPercent : 0,
+      thunderstormModels: thunderstormModels.length
     };
   }
 
   function getSummaryWeatherEmoji(half) {
     if (!Number.isFinite(half.cloud) || !half.rainModels || !Number.isFinite(half.rainAmount)) {
-      return { emoji: '❔', label: 'Datos insuficientes de nubosidad o precipitación' };
+      return { emoji: '❔', label: 'Datos insuficientes de nubosidad o lluvia' };
     }
 
     if (half.rainyModels / half.rainModels >= 0.3 && half.rainAmount >= 0.5) {
@@ -2579,9 +2720,21 @@ function renderMeteogram(data) {
     return { emoji: '☁️', label: 'Cubierto' };
   }
 
+  function getThunderstormEmoji(half) {
+    if (half.thunderstormPercent >= 5) {
+      return { emoji: '⚡', label: 'Posible tormenta' };
+    }
+    return null;
+  }
+
   function getSummaryWindEmoji(half) {
     if (half.wind >= 30 || half.gust >= 40) return { emoji: '💨', label: 'Viento fuerte' };
     if (half.wind >= 15 || half.gust >= 30) return { emoji: '🍃', label: 'Viento apreciable' };
+    return null;
+  }
+
+  function getSummarySnowfallEmoji(half) {
+    if (half.hasSnowfall) return { emoji: '❄️', label: 'Nieve nueva' };
     return null;
   }
 
@@ -2605,24 +2758,38 @@ function renderMeteogram(data) {
         ? `${summaries[0].rainModels} de ${COMPARE_MODELS.length} modelos con datos disponibles`
         : `Modelos con datos: ${summaries.map((summary, i) => `${periods[i]}= ${summary.rainModels} de ${COMPARE_MODELS.length}`).join(' · ')}`;
       const periodCards = summaries.map((half, index) => {
-        const rain = half.rainPercent === null ? '—' : `${half.rainPercent}% · ${format(half.rainAmount, 'mm')}`;
+        const rain = half.rainPercent === null ? '—' : `${half.rainPercent}% · ${format(half.rainAmount, 'mm/h')}`;
         const rainCount = half.rainModels
           ? `indicada por ${half.rainyModels} de ${half.rainModels} modelos`
-          : 'Sin datos de precipitación';
+          : 'Sin datos de lluvia';
+        const visibility = half.visibility === null ? '—' : `${format(half.visibility, 'm')}`;
+        const visibility_min = half.visibility_min === null ? '' : ` (${format(half.visibility_min.value, 'm,')} ${half.visibility_min.time})`;
         const weatherEmoji = getSummaryWeatherEmoji(half);
         const windEmoji = getSummaryWindEmoji(half);
+        const snowfallEmoji = getSummarySnowfallEmoji(half);
+        const thunderstormEmoji = getThunderstormEmoji(half);
+        const thunderstormLine = half.thunderstormPercent >= 5 ? `<div>Tormenta: <strong>${half.thunderstormPercent}% de los modelos</strong></div>` : '';
+        const snowfallPeakStr = half.snowfallPeak ? `(${(half.snowfallPeak.value * 100).toFixed(1)} cm, ${half.snowfallPeak.time})` : '';
+        const snowfallLine = half.hasSnowfall ? `<div>Nieve nueva: <strong>${(half.snowfall_avg * 100).toFixed(1)} cm en 8h</strong> ${snowfallPeakStr}</div>` : '';
+        const snowDepthLine = half.snow_depth_avg !== null && half.snow_depth_avg > 0.01 ? `<div>Profundidad de nieve: <strong>${(half.snow_depth_avg * 100).toFixed(1)} cm</strong></div>` : '';
         return `<div class="summary-half">
           <div>
             <div class="wind-half-label">${periods[index].replace('–', ':00–')}:00</div>
-            <div>Precipitación: <strong class="rain-percentage">${rain}</strong></div>
+            <div>Lluvia: <strong class="rain-percentage">${rain}</strong></div>
             <div class="summary-coverage">${rainCount}</div>
+            ${thunderstormLine}
             <div>Nubosidad: <strong>${format(half.cloud, '%')}</strong></div>
+            <div>Visibilidad: <strong>${visibility}${visibility_min}</strong></div>
             <div>Viento: <strong>${half.direction} ${format(half.wind, 'km/h')}</strong> ${formatPeak(half.windPeak)}</div>
             <div>Rachas: <strong>${format(half.gust, 'km/h')}</strong> ${formatPeak(half.gustPeak)}</div>
+            ${snowfallLine}
+            ${snowDepthLine}
           </div>
           <div class="summary-emoji">
             <span role="img" aria-label="${weatherEmoji.label}" title="${weatherEmoji.label}">${weatherEmoji.emoji}</span>
             ${windEmoji ? `<span role="img" aria-label="${windEmoji.label}" title="${windEmoji.label}">${windEmoji.emoji}</span>` : ''}
+            ${snowfallEmoji ? `<span role="img" aria-label="${snowfallEmoji.label}" title="${snowfallEmoji.label}">${snowfallEmoji.emoji}</span>` : ''}
+            ${thunderstormEmoji ? `<span role="img" aria-label="${thunderstormEmoji.label}" title="${thunderstormEmoji.label}">${thunderstormEmoji.emoji}</span>` : ''}
           </div>
         </div>`;
       }).join('');
@@ -2641,7 +2808,7 @@ function renderMeteogram(data) {
     const request = ++summaryRequest;
     fiveDaySummaryContainer.textContent = 'Cargando resumen de 5 días...';
     const modelKeys = COMPARE_MODELS.map(model => model.key).join(',');
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_min,temperature_2m_max&hourly=precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover&models=${modelKeys}&timezone=auto&forecast_days=5`;
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_min,temperature_2m_max&hourly=rain,showers,relative_humidity_2m,visibility,snowfall,snow_depth,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,weather_code&models=${modelKeys}&timezone=auto&forecast_days=5`;
     try {
       const res = await fetch(url);
       const data = await res.json();

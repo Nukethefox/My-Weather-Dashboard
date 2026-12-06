@@ -126,12 +126,10 @@
           <button id="closeUnifiedModalBtn" class="close-btn" aria-label="Cerrar">&times;</button>
         </div>
       </div>
-
-      <!-- SECTION 2: 5-Day Summary -->
       <div class="unified-modal-section summary-section">
         <h2 class="section-title">Resumen de 5 días</h2>
-        <p class="summary-explanation">Medias de los modelos disponibles. Precipitación: porcentaje de modelos que indican precipitación, y acumulado medio de los que la indican.<br>Viento: entre paréntesis aparece el pico máximo y a que hora se da.</p>
-        <p class="summary-explanation">Los iconos son orientativos: los de precipitación aparecen cuando al menos un 30 % de modelos preveen precipitación con 0,5 mm de media entre ellos. Los iconos de viento y rachas tienen en cuenta medias de cada franja de ocho horas, no picos puntuales.</p>
+        <p class="summary-explanation">Media de todos los modelos disponibles. <br>Lluvia: porcentaje de modelos que indican lluvia o chubascos, y acumulado medio de los que la indican.<br>Viento: entre paréntesis aparece el pico máximo y a que hora se da.<br>Nieve nueva: media de la suma de la nieve nueva que da cada modelo en las 8 horas de cada franja horaria.<br>Profundidad de nieve: media de la profundidad de nieve que da cada modelo al fin de cada franja horaria.</p>
+        <p class="summary-explanation">Los iconos son orientativos: los de lluvia aparecen cuando al menos un 30 % de modelos preveen lluvia con 0,5 mm de media entre ellos. Los iconos de viento y rachas tienen en cuenta medias de cada franja de ocho horas, no picos puntuales.</p>
         <div id="fiveDaySummary" class="five-day-summary-container">
           Busca una ubicación para ver el resumen.
         </div>
@@ -143,11 +141,17 @@
         <div class="meteogram-controls" style="margin-bottom: 15px;">
           <select id="compareVariableSelect" class="compareVariableSelect">
             <option value="temperature_2m">Temperatura 2m (°C)</option>
-            <option value="precipitation">Precipitación (mm)</option>
-            <option value="wind_speed_10m">Viento (km/h)</option>
-            <option value="wind_gusts_10m">Rachas de viento (km/h)</option>
-            <option value="cloud_cover">Nubosidad (%)</option>
+            <option value="apparent_temperature">Sensación térmica (°C)</option>
+            <option value="temperature_850hPa">Temperatura 850hpa (°C)</option>
             <option value="dew_point_2m">Punto de rocío (°C)</option>
+            <option value="relative_humidity_2m">% Humedad relativa</option>
+            <option value="wind_speed_10m">Viento (km/h)</option>
+            <option value="wind_gusts_10m">Ráfagas viento (km/h)</option>
+            <option value="cloud_cover">Cobertura de nubes (%)</option>
+            <option value="visibility">Visibilidad (m)</option>
+            <option value="rain">Lluvia (mm)</option>
+            <option value="snowfall">Snowfall</option>
+            <option value="snow_depth">Snowdepth</option>
           </select>
         </div>
         <div id="compareLoading" class="meteogram-loading hidden">Cargando datos de todos los modelos...</div>
