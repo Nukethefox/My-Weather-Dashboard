@@ -63,12 +63,12 @@ document.addEventListener('DOMContentLoaded', () => {
     return isNum(value) ? String(Number(value.toFixed(2))) : String(value);
   }
 
-  function formatLocalDate(isoString, timeZone) {
+  function formatLocalDate(isoString, timeZone, year = 'numeric') {
     if (!isoString) return 'Sin fecha';
     const parsed = new Date(isoString);
     if (Number.isNaN(parsed.getTime())) return isoString;
     return parsed.toLocaleString('es-ES', {
-      timeZone, day: '2-digit', month: '2-digit', year: 'numeric',
+      timeZone, day: '2-digit', month: '2-digit', year,
       hour: '2-digit', minute: '2-digit', timeZoneName: 'short'
     });
   }
@@ -99,33 +99,39 @@ document.addEventListener('DOMContentLoaded', () => {
       <div class="station-hover-alt">${altText}${ageText}</div>`;
   }
 
-  function formatStationPopup(props, coordinates) {
+  function stationObservationFields(props, coordinates) {
     const has = value => value !== null && value !== undefined;
     const altText = has(props.alt) ? `${Math.round(props.alt)} m` : 'N/D';
     const tempText = has(props.temp) ? `${props.temp} °C` : 'N/D';
     const rainText = has(props.lluvia) ? `${formatRainfall(props.lluvia)} mm` : 'N/D';
     const windText = has(props.viento) ? `${props.viento} km/h` : 'N/D';
-    const gustText = has(props.racha) ? `${props.racha} km/h` : null;
-    const humText = has(props.humedad) ? `${Math.round(props.humedad)} %` : null;
-    const presText = has(props.presion) ? `${props.presion} hPa` : null;
     const arrow = has(props.viento) ? getWindArrow(props.dirViento) : '';
-    const dateText = formatLocalDate(props.fecha, stationTimeZone(coordinates));
+    const fields = [
+      ['Altitud', altText],
+      ['Temp', tempText],
+      ['Precipitación (1h)', rainText],
+      ['Viento', windText, arrow]
+    ];
+    if (has(props.racha)) fields.push(['Racha máx', `${props.racha} km/h`]);
+    if (has(props.humedad)) fields.push(['Humedad', `${Math.round(props.humedad)} %`]);
+    if (has(props.presion)) fields.push(['Presión', `${props.presion} hPa`]);
+    return { fields, dateText: formatLocalDate(props.fecha, stationTimeZone(coordinates)) };
+  }
+
+  function formatStationPopup(props, coordinates) {
+    const { fields, dateText } = stationObservationFields(props, coordinates);
 
     return `
       <div class="station-popup-header">${escapeText(props.nombre)}</div>
-      <div class="station-popup-row">Altitud: <strong>${altText}</strong></div>
-      <div class="station-popup-row">Temp: <strong>${tempText}</strong></div>
-      <div class="station-popup-row">Lluvia (1h): <strong>${rainText}</strong></div>
-      <div class="station-popup-row">
-        Viento: <strong>${windText}</strong>
-        ${arrow ? `<span class="station-wind-arrow">${arrow}</span>` : ''}
-      </div>
-      ${gustText ? `<div class="station-popup-row">Racha máx: <strong>${gustText}</strong></div>` : ''}
-      ${humText ? `<div class="station-popup-row">Humedad: <strong>${humText}</strong></div>` : ''}
-      ${presText ? `<div class="station-popup-row">Presión: <strong>${presText}</strong></div>` : ''}
+      ${fields.map(([label, value, arrow]) => `<div class="station-popup-row">${label}: <strong>${escapeText(value)}</strong>${arrow ? ` <span class="station-wind-arrow">${arrow}</span>` : ''}</div>`).join('')}
       <div class="station-popup-date">${escapeText(dateText)} (hora local)</div>
       <button type="button" class="station-history-btn" data-station-key="${escapeText(props.stationKey)}">Ver 12 horas anteriores</button>
     `;
+  }
+
+  function stationRainTotal(records) {
+    const rainRecords = records.filter(record => isNum(record.lluvia));
+    return rainRecords.length ? rainRecords.reduce((sum, record) => sum + record.lluvia, 0) : null;
   }
 
   // Agrupa los registros del worker por estación: último dato + histórico ordenado
@@ -149,16 +155,20 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     for (const records of stationHistory.values()) records.sort((a, b) => a.time - b.time);
 
-    stationLatest = Array.from(latestByStation.values()).map(({ coords, props }) => ({
-      lat: coords[1],
-      lon: coords[0],
-      props: {
-        ...props,
-        tempLabel: props.temp !== null && props.temp !== undefined ? `${props.temp}°` : '',
-        lluviaLabel: props.lluvia !== null && props.lluvia !== undefined ? formatRainfall(props.lluvia) : '',
-        vientoLabel: props.viento !== null && props.viento !== undefined ? `${props.viento}` : ''
-      }
-    }));
+    stationLatest = Array.from(latestByStation.values()).map(({ coords, props }) => {
+      const rainTotal = stationRainTotal(stationHistory.get(props.stationKey));
+      return {
+        lat: coords[1],
+        lon: coords[0],
+        props: {
+          ...props,
+          tempLabel: props.temp !== null && props.temp !== undefined ? `${props.temp}°` : '',
+          lluviaLabel: props.lluvia !== null && props.lluvia !== undefined ? formatRainfall(props.lluvia) : '',
+          lluviaTotalLabel: rainTotal !== null ? formatRainfall(rainTotal) : '',
+          vientoLabel: props.viento !== null && props.viento !== undefined ? `${props.viento}` : ''
+        }
+      };
+    });
   }
 
   const stationCanvas = L.canvas({ pane: 'stationsPane' });
@@ -166,13 +176,14 @@ document.addEventListener('DOMContentLoaded', () => {
   function getLabelProperty(mode) {
     if (mode === 'temp') return 'tempLabel';
     if (mode === 'lluvia') return 'lluviaLabel';
+    if (mode === 'lluvia-toda') return 'lluviaTotalLabel';
     if (mode === 'viento') return 'vientoLabel';
     return '';
   }
 
   function getLabelColor(mode) {
     if (mode === 'temp') return '#fbbf24';
-    if (mode === 'lluvia') return '#38bdf8';
+    if (mode === 'lluvia' || mode === 'lluvia-toda') return '#38bdf8';
     if (mode === 'viento') return '#4ade80';
     return '#f4f4f5';
   }
@@ -378,7 +389,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const maxTemp = extreme(records, 'temp', (a, b) => a > b);
     const maxGust = extreme(records, 'racha', (a, b) => a > b);
     const rainRecords = records.filter(record => isNum(record.lluvia));
-    const rainTotal = rainRecords.reduce((sum, record) => sum + record.lluvia, 0);
+    const rainTotal = stationRainTotal(records);
     const timeOf = record => (record ? `a las ${formatClock(record.time, timeZone)}` : '');
 
     const first = records[0];
@@ -387,9 +398,12 @@ document.addEventListener('DOMContentLoaded', () => {
       summaryCard('Temperatura mínima', minTemp ? `${minTemp.temp} °C` : 'N/D', timeOf(minTemp)),
       summaryCard('Temperatura máxima', maxTemp ? `${maxTemp.temp} °C` : 'N/D', timeOf(maxTemp)),
       summaryCard('Racha de viento más fuerte', maxGust ? `${maxGust.racha} km/h` : 'N/D', timeOf(maxGust)),
-      summaryCard('Lluvia acumulada', rainRecords.length ? `${Number(rainTotal.toFixed(2))} mm` : 'N/D',
+      summaryCard('Precipitación acumulada', rainTotal !== null ? `${formatRainfall(rainTotal)} mm` : 'N/D',
         rainRecords.length ? `suma de ${rainRecords.length} observaciones` : '')
     ].join('');
+    const { fields, dateText } = stationObservationFields(station.props, [station.lon, station.lat]);
+    const latestCards = fields.map(([label, value, arrow]) => summaryCard(label, escapeText(`${value}${arrow ? ` ${arrow}` : ''}`), '')).join('')
+      + summaryCard('Observación (hora local)', escapeText(dateText), '');
 
     const charts = [
       buildChart({ title: 'Temperatura', unit: '°C', records, timeZone,
@@ -412,12 +426,13 @@ document.addEventListener('DOMContentLoaded', () => {
     historyOverlay.innerHTML = `
       <div class="station-history-modal" role="dialog" aria-modal="true" aria-label="Histórico de ${escapeText(station.props.nombre)}">
         <div class="station-history-header">
-          <h2>${escapeText(station.props.nombre)}
-            <small>${escapeText(formatClock(first.time, timeZone))} – ${escapeText(formatLocalDate(last.fecha, timeZone))} · ${records.length} observaciones</small>
-          </h2>
+          <h2>${escapeText(station.props.nombre)}</h2>
           <button type="button" class="station-history-close" aria-label="Cerrar">✕</button>
         </div>
         <div class="station-history-body">
+          <div class="station-history-summary">${latestCards}</div>
+          <hr class="station-history-separator">
+          <h3 class="station-history-title">Historial desde ${escapeText(formatLocalDate(first.fecha, timeZone, '2-digit'))} hasta ${escapeText(formatLocalDate(last.fecha, timeZone))} · ${records.length} observaciones</h3>
           <div class="station-history-summary">${summary}</div>
           ${charts}
         </div>
