@@ -743,6 +743,7 @@ input[type="datetime-local"]:focus {
 .station-history-modal {
   width: min(900px, 100%);
   max-height: 90vh;
+  max-height: min(90vh, calc(100vh - 2rem));
   overflow-y: auto;
   background: #1a130f;
   border: 1px solid #3d3808;
@@ -764,11 +765,10 @@ input[type="datetime-local"]:focus {
 }
 
 .station-history-header h2 { font-size: 1.1rem; }
-.station-history-header small { display: block; font-weight: 400; opacity: 0.75; }
-
 .station-history-close {
   width: 34px;
   height: 34px;
+  flex: 0 0 34px;
   border: none;
   border-radius: 8px;
   background: #ef7f1a;
@@ -782,9 +782,12 @@ input[type="datetime-local"]:focus {
 
 .station-history-body { padding: 1.2rem; }
 
+.station-history-separator { border: 0; border-top: 1px solid #3d3808; margin: 0 0 1rem; }
+.station-history-title { margin: 0 0 1rem; font-size: 0.95rem; }
+
 .station-history-summary {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
   gap: 0.8rem;
   margin-bottom: 1.5rem;
 }
@@ -861,6 +864,11 @@ input[type="datetime-local"]:focus {
 .legend-white { background: #fff; border: 1px solid #91a4b8; }
 
 @media (max-width: 520px) {
+  .station-history-modal {
+    max-height: 85vh;
+    max-height: min(85svh, calc(100svh - 2rem));
+  }
+
   .realtime-map-legend {
     padding: 10px 8px 12px;
   }
@@ -870,6 +878,11 @@ input[type="datetime-local"]:focus {
   }
 }
 @media (orientation: portrait) {
+  .station-history-modal {
+    max-height: 85vh;
+    max-height: min(85svh, calc(100svh - 2rem));
+  }
+
   .content-container-2 {
     grid-template-columns: 1fr;
   }
