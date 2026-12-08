@@ -2056,17 +2056,17 @@ function renderMeteogramChart(data) {
         const showers = hourly.showers?.[idx] ?? 0;
         return rain + showers;
       }),
-      backgroundColor: 'rgba(56, 189, 248, 0.6)',
-      borderColor: '#38bdf8',
+      backgroundColor: 'rgba(56, 117, 248, 0.68)',
+      borderColor: '#387ef8',
       borderWidth: 1,
       yAxisID: 'yRain',
       type: 'bar'
     },
     {
-      label: 'Nieve (mm)',
+      label: 'Nieve nueva (cm)',
       data: hourly.snowfall || [],
-      backgroundColor: 'rgba(200, 240, 255, 0.5)',
-      borderColor: 'rgba(200, 240, 255, 0.8)',
+      backgroundColor: 'rgba(101, 214, 255, 0.71)',
+      borderColor: 'rgb(92, 202, 242)',
       borderWidth: 1,
       yAxisID: 'ySnow',
       type: 'bar'
@@ -2160,7 +2160,7 @@ function renderMeteogramChart(data) {
           type: 'linear',
           position: 'left',
           beginAtZero: true,
-          title: { display: true, text: 'Nieve (mm)', color: 'rgba(200, 240, 255, 0.8)' },
+          title: { display: true, text: 'Nieve nueva (cm)', color: 'rgba(200, 240, 255, 0.8)' },
           ticks: { color: 'rgba(200, 240, 255, 0.8)' },
           grid: { drawOnChartArea: false }
         }
@@ -2302,14 +2302,14 @@ function renderMeteogram(data) {
     { label: 'Velocidad media del viento', values: hourly.wind_speed_10m.map(v => formatValue(v, ' km/h')) },
     { label: 'Ráfagas de viento medias', values: hourly.wind_gusts_10m.map(v => formatValue(v, ' km/h')) },
     { label: '% Cobertura nubes', values: hourly.cloud_cover.map(v => formatValue(v, '%')) },
-    { label: 'Visibilidad', values: hourly.visibility.map(v => formatValue(v, ' m')) },
+    { label: 'Visibilidad', values: hourly.visibility.map(v => formatVisibility(v)) },
     { label: 'Lluvia esperada', values: hourly.time.map((_, idx) => {
       const rain = hourly.rain?.[idx] ?? 0;
       const showers = hourly.showers?.[idx] ?? 0;
       return formatValue(rain + showers, ' mm');
     }) },
-    { label: 'Snowfall', values: hourly.snowfall.map(v => formatValue(v, ' mm')) },
-    { label: 'Snowdepth', values: hourly.snow_depth.map(v => formatValue(v, ' cm')) }
+    { label: 'Nieve nueva', values: hourly.snowfall.map(v => formatValue(v, ' cm')) },
+    { label: 'Profundidad de nieve', values: hourly.snow_depth.map(v => formatValue(v == null ? null : v * 100, ' cm')) }
   ];
 
   rowsData.forEach(r => {
@@ -2447,10 +2447,17 @@ function renderMeteogram(data) {
           return Number.isFinite(rain) && Number.isFinite(showers) ? rain + showers : null;
         })
       );
+    } else if (variable === 'snow_depth') {
+      modelValues = COMPARE_MODELS.map(model =>
+        (hourly[`snow_depth_${model.key}`] || []).map(v => Number.isFinite(v) ? v * 100 : v)
+      );
     } else {
       modelValues = COMPARE_MODELS.map(model => hourly[`${variable}_${model.key}`] || []);
     }
-    const meanValues = labels.map((_, index) => hourlyModelMean(hourly, variable, index));
+    const meanValues = labels.map((_, index) => {
+      const mean = hourlyModelMean(hourly, variable, index);
+      return variable === 'snow_depth' && Number.isFinite(mean) ? mean * 100 : mean;
+    });
 
     const totalHours = labels.length;
     const chartWidth = Math.max(800, totalHours * 20);
@@ -2472,8 +2479,8 @@ function renderMeteogram(data) {
       cloud_cover: 'Cobertura de nubes (%)',
       visibility: 'Visibilidad (m)',
       rain: 'Lluvia (mm)',
-      snowfall: 'Snowfall (mm)',
-      snow_depth: 'Snowdepth (cm)'
+      snowfall: 'Nieve nueva (cm)',
+      snow_depth: 'Profundidad de nieve (cm)'
     };
 
     const datasets = COMPARE_MODELS.map((model, index) => ({
@@ -2569,6 +2576,12 @@ function renderMeteogram(data) {
     return average(COMPARE_MODELS
       .map(({ key }) => hourly[`${variable}_${key}`]?.[index])
       .filter(Number.isFinite));
+  }
+
+  function formatVisibility(meters) {
+    if (meters == null || !Number.isFinite(meters)) return '--';
+    if (meters > 999) return `${(meters / 1000).toFixed(1)} km`;
+    return `${Math.round(meters)} m`;
   }
 
   function summarizePeriod(hourly, day, startHour, offsetMs, now) {
@@ -2762,15 +2775,15 @@ function renderMeteogram(data) {
         const rainCount = half.rainModels
           ? `indicada por ${half.rainyModels} de ${half.rainModels} modelos`
           : 'Sin datos de lluvia';
-        const visibility = half.visibility === null ? '—' : `${format(half.visibility, 'm')}`;
-        const visibility_min = half.visibility_min === null ? '' : ` (${format(half.visibility_min.value, 'm,')} ${half.visibility_min.time})`;
+        const visibility = half.visibility == null ? '—' : formatVisibility(half.visibility);
+        const visibility_min = half.visibility_min == null || half.visibility_min.value == null ? '' : ` (${formatVisibility(half.visibility_min.value)}, ${half.visibility_min.time})`;
         const weatherEmoji = getSummaryWeatherEmoji(half);
         const windEmoji = getSummaryWindEmoji(half);
         const snowfallEmoji = getSummarySnowfallEmoji(half);
         const thunderstormEmoji = getThunderstormEmoji(half);
         const thunderstormLine = half.thunderstormPercent >= 5 ? `<div>Tormenta: <strong>${half.thunderstormPercent}% de los modelos</strong></div>` : '';
-        const snowfallPeakStr = half.snowfallPeak ? `(${(half.snowfallPeak.value * 100).toFixed(1)} cm, ${half.snowfallPeak.time})` : '';
-        const snowfallLine = half.hasSnowfall ? `<div>Nieve nueva: <strong>${(half.snowfall_avg * 100).toFixed(1)} cm en 8h</strong> ${snowfallPeakStr}</div>` : '';
+        const snowfallPeakStr = half.snowfallPeak ? `(${half.snowfallPeak.value.toFixed(1)} cm, ${half.snowfallPeak.time})` : '';
+        const snowfallLine = half.hasSnowfall ? `<div>Nieve nueva: <strong>${half.snowfall_avg.toFixed(1)} cm en 8h</strong> ${snowfallPeakStr}</div>` : '';
         const snowDepthLine = half.snow_depth_avg !== null && half.snow_depth_avg > 0.01 ? `<div>Profundidad de nieve: <strong>${(half.snow_depth_avg * 100).toFixed(1)} cm</strong></div>` : '';
         return `<div class="summary-half">
           <div>
@@ -2779,7 +2792,7 @@ function renderMeteogram(data) {
             <div class="summary-coverage">${rainCount}</div>
             ${thunderstormLine}
             <div>Nubosidad: <strong>${format(half.cloud, '%')}</strong></div>
-            <div>Visibilidad: <strong>${visibility}${visibility_min}</strong></div>
+            <div>Visibilidad: <strong>${visibility}</strong>${visibility_min}</div>
             <div>Viento: <strong>${half.direction} ${format(half.wind, 'km/h')}</strong> ${formatPeak(half.windPeak)}</div>
             <div>Rachas: <strong>${format(half.gust, 'km/h')}</strong> ${formatPeak(half.gustPeak)}</div>
             ${snowfallLine}
