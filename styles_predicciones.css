@@ -73,12 +73,12 @@ body {
   font-size: 0.9rem;
 }
 
-.main-footer a {
+.main-footer a, .meteoblue_link {
   color: #74a1e9;
   text-decoration: none;
 }
 
-.main-footer a:hover {
+.main-footer a:hover, .meteoblue_link:hover {
   text-decoration: underline;
 }
 
@@ -914,10 +914,58 @@ tr.row-extra td.sticky-col {
 
 
 
+.tabs-container {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
 
+.tabs-header {
+  display: flex;
+  border-bottom: 2px solid #3d3808;
+  overflow-x: auto;
+  gap: 0;
+  padding: 0;
+}
 
+.tab-btn {
+  padding: 12px 20px;
+  border-radius: 0;
+  font-weight: bold;
+  white-space: nowrap;
+  background-color: #3d2f26;
+  color: #f1f5f9;
+}
 
+.tab-btn:hover {
+  background-color: #ffc615;
+  color: #000000;
+}
 
+.tab-btn.active {
+  background-color: #ef7f1a;
+  color: #000000;
+}
+
+.tabs-container {
+  height: auto;
+}
+
+.tab-panel {
+  display: none;
+}
+
+.tab-panel.active {
+  display: block;
+}
+
+#tab-meteoblue iframe {
+  width: 90% !important;
+  height: 700px !important;
+  max-height: none !important;
+  display: block;
+  margin: 0 auto;
+}
 
 
 
