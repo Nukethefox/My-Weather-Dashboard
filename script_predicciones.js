@@ -1902,7 +1902,10 @@ const [modelName, extraParams] = modelParam.split('&');
 function loadLocation(latitude, longitude, locationName) {
   fetchMeteogramForCoords(latitude, longitude, locationName);
   fetchCompareData(latitude, longitude, locationName);
-  fetchFiveDaySummary(latitude, longitude);
+  fetchfourDaySummary(latitude, longitude);
+  if (typeof syncNearestMeteoblueLocation === 'function') {
+    syncNearestMeteoblueLocation(latitude, longitude);
+  }
 }
 
 document.getElementById('meteogramModelSelect').addEventListener('change', () => {
@@ -2371,7 +2374,7 @@ function renderMeteogram(data) {
 
   const compareVariableSelect = document.getElementById('compareVariableSelect');
   const compareLoading = document.getElementById('compareLoading');
-  const fiveDaySummaryContainer = document.getElementById('fiveDaySummary');
+  const fourDaySummaryContainer = document.getElementById('fourDaySummary');
 
   const COMPARE_MODELS = [
     { key: 'ecmwf_ifs', label: 'ECMWF IFS' },
@@ -2751,13 +2754,13 @@ function renderMeteogram(data) {
     return null;
   }
 
-  function renderFiveDaySummary(data) {
+  function renderfourDaySummary(data) {
     if (!data.daily?.time || !data.hourly?.time) throw new Error('Datos de resumen incompletos');
     const format = (value, unit) => value === null ? '—' : `${value.toFixed(1)} ${unit}`;
     const formatPeak = peak => peak ? `(${format(peak.value, 'km/h,')} ${peak.time})` : '';
     const now = Date.now();
     const offsetMs = (data.utc_offset_seconds || 0) * 1000;
-    const cards = data.daily.time.slice(0, 5).map((day, index) => {
+    const cards = data.daily.time.slice(0, 4).map((day, index) => {
       const date = new Date(`${day}T12:00:00`);
       const title = date.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' });
       const temperatures = variable => COMPARE_MODELS
@@ -2813,24 +2816,24 @@ function renderMeteogram(data) {
         ${periodCards}
       </article>`;
     });
-    fiveDaySummaryContainer.innerHTML = cards.join('');
+    fourDaySummaryContainer.innerHTML = cards.join('');
     if (!cards.length) throw new Error('No hay días disponibles');
   }
 
-  async function fetchFiveDaySummary(lat, lon) {
+  async function fetchfourDaySummary(lat, lon) {
     const request = ++summaryRequest;
-    fiveDaySummaryContainer.textContent = 'Cargando resumen de 5 días...';
+    fourDaySummaryContainer.textContent = 'Cargando resumen de 4 días...';
     const modelKeys = COMPARE_MODELS.map(model => model.key).join(',');
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_min,temperature_2m_max&hourly=rain,showers,relative_humidity_2m,visibility,snowfall,snow_depth,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,weather_code&models=${modelKeys}&timezone=auto&forecast_days=5`;
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_min,temperature_2m_max&hourly=rain,showers,relative_humidity_2m,visibility,snowfall,snow_depth,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,weather_code&models=${modelKeys}&timezone=auto&forecast_days=4`;
     try {
       const res = await fetch(url);
       const data = await res.json();
       if (!res.ok || data.error) throw new Error(data.reason || 'Error de Open-Meteo');
-      if (request === summaryRequest) renderFiveDaySummary(data);
+      if (request === summaryRequest) renderfourDaySummary(data);
     } catch (err) {
       if (request === summaryRequest) {
-        console.error('Error al obtener el resumen de 5 días:', err);
-        fiveDaySummaryContainer.textContent = 'No se pudo cargar el resumen de 5 días. Vuelve a intentarlo.';
+        console.error('Error al obtener el resumen de 4 días:', err);
+        fourDaySummaryContainer.textContent = 'No se pudo cargar el resumen de 4 días. Vuelve a intentarlo.';
       }
     }
   }

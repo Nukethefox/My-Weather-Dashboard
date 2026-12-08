@@ -113,6 +113,8 @@
   <footer class="main-footer">
     <p>Mapas de <a href="https://www.meteociel.fr/index.php?region=sp" target="_blank" rel="noopener">Meteociel.fr</a> y de HARMONIE-AROME (datos de <a href="https://www.aemet.es" target="_blank" rel="noopener">AEMET</a>, procesados por mí), meteograma/diagramas de <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Open-Meteo</a>. <br> Página web creada sin ánimo de lucro. <a href="https://linktr.ee/andreubusom" target="_blank">Linktree</a>. <a href="https://x.com/AndreuBusom" target="_blank">Twitter</a>. Código abierto en <a href="https://github.com/Nukethefox/My-Weather-Dashboard" target="_blank">mi GitHub</a>.</p>
   </footer>
+
+
   <div id="unifiedLocationModal" class="meteogram-modal hidden">
     <div class="meteogram-modal-content">
       <div class="unified-modal-section search-section">
@@ -125,73 +127,90 @@
           <button id="closeUnifiedModalBtn" class="close-btn" aria-label="Cerrar">&times;</button>
         </div>
       </div>
-      <div class="unified-modal-section summary-section">
-        <h2 class="section-title">Resumen de 5 días</h2>
-        <p class="summary-explanation">Media de todos los modelos disponibles. <br>Lluvia: porcentaje de modelos que indican lluvia o chubascos, y acumulado medio de los que la indican.<br>Viento: entre paréntesis aparece el pico máximo y a que hora se da.<br>Nieve nueva: media de la suma de la nieve nueva que da cada modelo en las 8 horas de cada franja horaria.<br>Profundidad de nieve: media de la profundidad de nieve que da cada modelo al fin de cada franja horaria.</p>
-        <p class="summary-explanation">Los iconos son orientativos: los de lluvia aparecen cuando al menos un 30 % de modelos preveen lluvia con 0,5 mm de media entre ellos. Los iconos de viento y rachas tienen en cuenta medias de cada franja de ocho horas, no picos puntuales.</p>
-        <div id="fiveDaySummary" class="five-day-summary-container">
-          Busca una ubicación para ver el resumen.
+      <div class="tabs-container">
+        <div class="tabs-header">
+          <button type="button" class="tab-btn active" data-tab="traditional">Modelos tradicionales</button>
+          <button type="button" class="tab-btn" data-tab="meteoblue">MeteoBlue</button>
         </div>
-      </div>
-
-      <!-- SECTION 3: Model Comparison -->
-      <div class="unified-modal-section comparison-section">
-        <h2 class="section-title">Comparación de modelos</h2>
-        <div class="meteogram-controls" style="margin-bottom: 15px;">
-          <select id="compareVariableSelect" class="compareVariableSelect">
-            <option value="temperature_2m">Temperatura 2m (°C)</option>
-            <option value="apparent_temperature">Sensación térmica (°C)</option>
-            <option value="temperature_850hPa">Temperatura 850hpa (°C)</option>
-            <option value="dew_point_2m">Punto de rocío (°C)</option>
-            <option value="relative_humidity_2m">% Humedad relativa</option>
-            <option value="wind_speed_10m">Viento (km/h)</option>
-            <option value="wind_gusts_10m">Ráfagas viento (km/h)</option>
-            <option value="cloud_cover">Cobertura de nubes (%)</option>
-            <option value="visibility">Visibilidad (m)</option>
-            <option value="rain">Lluvia (mm)</option>
-            <option value="snowfall">Nieve nueva (cm)</option>
-            <option value="snow_depth">Profundidad de nieve (cm)</option>
-          </select>
-        </div>
-        <div id="compareLoading" class="meteogram-loading hidden">Cargando datos de todos los modelos...</div>
-        <div class="meteogram-scroll-container">
-          <div id="compareChartWrapper" class="meteogram-chart-container">
-            <canvas id="compareChart"></canvas>
+        <div id="tab-traditional" class="tab-panel active">
+          <div class="unified-modal-section summary-section">
+            <h2 class="section-title">Resumen de 4 días</h2>
+            <p class="summary-explanation">Media de todos los modelos disponibles. <br>Lluvia: porcentaje de modelos que indican lluvia o chubascos, y acumulado medio de los que la indican.<br>Viento: entre paréntesis aparece el pico máximo y a que hora se da.<br>Nieve nueva: media de la suma de la nieve nueva que da cada modelo en las 8 horas de cada franja horaria.<br>Profundidad de nieve: media de la profundidad de nieve que da cada modelo al fin de cada franja horaria.</p>
+            <p class="summary-explanation">Los iconos son orientativos: los de lluvia aparecen cuando al menos un 30 % de modelos preveen lluvia con 0,5 mm de media entre ellos. Los iconos de viento y rachas tienen en cuenta medias de cada franja de ocho horas, no picos puntuales.</p>
+            <div id="fourDaySummary" class="five-day-summary-container">
+              Busca una ubicación para ver el resumen.
+            </div>
+          </div>
+          <div class="unified-modal-section comparison-section">
+            <h2 class="section-title">Comparación de modelos</h2>
+            <div class="meteogram-controls" style="margin-bottom: 15px;">
+              <select id="compareVariableSelect" class="compareVariableSelect">
+                <option value="temperature_2m">Temperatura 2m (°C)</option>
+                <option value="apparent_temperature">Sensación térmica (°C)</option>
+                <option value="temperature_850hPa">Temperatura 850hpa (°C)</option>
+                <option value="dew_point_2m">Punto de rocío (°C)</option>
+                <option value="relative_humidity_2m">% Humedad relativa</option>
+                <option value="wind_speed_10m">Viento (km/h)</option>
+                <option value="wind_gusts_10m">Ráfagas viento (km/h)</option>
+                <option value="cloud_cover">Cobertura de nubes (%)</option>
+                <option value="visibility">Visibilidad (m)</option>
+                <option value="rain">Lluvia (mm)</option>
+                <option value="snowfall">Nieve nueva (cm)</option>
+                <option value="snow_depth">Profundidad de nieve (cm)</option>
+              </select>
+            </div>
+            <div id="compareLoading" class="meteogram-loading hidden">Cargando datos de todos los modelos...</div>
+            <div class="meteogram-scroll-container">
+              <div id="compareChartWrapper" class="meteogram-chart-container">
+                <canvas id="compareChart"></canvas>
+              </div>
+            </div>
+          </div>
+          <div class="unified-modal-section detail-section">
+            <h2 class="section-title">Detalle por modelo</h2>
+            <div class="meteogram-controls" style="margin-bottom: 15px;">
+              <select id="meteogram-mode" class="meteogram-mode">
+                <option value="MeteoGraph">Diagrama</option>
+                <option value="MeteoTable">Tabla detallada</option>
+              </select>
+              <select id="meteogramModelSelect" class="meteogramModelSelect">
+                <option value="ecmwf_ifs&forecast_days=10">ECMWF IFS</option>
+                <option value="dwd_icon_seamless">ICON</option>
+                <option value="meteofrance_seamless&forecast_days=4">ARPEGE-AROME</option>
+                <option value="ncep_gfs_seamless">GFS</option>
+                <option value="ukmo_seamless">UKMO</option>
+                <option value="cmc_gem_seamless">GEM</option>
+                <option value="jma_seamless">JMA</option>
+              </select>
+            </div>
+            <div id="meteogramLoading" class="meteogram-loading hidden">Cargando datos...</div>
+            <div class="meteogram-scroll-container">
+              <div id="meteogramChartWrapper" class="meteogram-chart-container hidden">
+                <canvas id="meteogramChart"></canvas>
+              </div>
+              <table id="meteogramTable" class="meteogram-table">
+                <thead id="meteogramTableHead"></thead>
+                <tbody id="meteogramTableBody"></tbody>
+              </table>
+            </div>
           </div>
         </div>
-      </div>
-
-      <!-- SECTION 4: Detail by Model -->
-      <div class="unified-modal-section detail-section">
-        <h2 class="section-title">Detalle por modelo</h2>
-        <div class="meteogram-controls" style="margin-bottom: 15px;">
-          <select id="meteogram-mode" class="meteogram-mode">
-            <option value="MeteoGraph">Diagrama</option>
-            <option value="MeteoTable">Tabla detallada</option>
-          </select>
-          <select id="meteogramModelSelect" class="meteogramModelSelect">
-            <option value="ecmwf_ifs&forecast_days=10">ECMWF IFS</option>
-            <option value="dwd_icon_seamless">ICON</option>
-            <option value="meteofrance_seamless&forecast_days=4">ARPEGE-AROME</option>
-            <option value="ncep_gfs_seamless">GFS</option>
-            <option value="ukmo_seamless">UKMO</option>
-            <option value="cmc_gem_seamless">GEM</option>
-            <option value="jma_seamless">JMA</option>
-          </select>
-        </div>
-        <div id="meteogramLoading" class="meteogram-loading hidden">Cargando datos...</div>
-        <div class="meteogram-scroll-container">
-          <div id="meteogramChartWrapper" class="meteogram-chart-container hidden">
-            <canvas id="meteogramChart"></canvas>
+        <div id="tab-meteoblue" class="tab-panel">
+          <div class="unified-modal-section">
+            <h2 class="section-title">Meteograma MeteoBlue</h2>
+            <p class="summary-explanation">MeteoBlue suele ofrecer predicciones más precisas que los modelos tradicionales gracias al uso de aprendizaje con Inteligencia Artificial, que analiza el comportamiento meteorológico histórico en cada región y lo compara con el resto de modelos. Esto puede mejorar la precisión de las predicciones, especialmente a escala local.<br>El widget carga automáticamente la ubicación de MeteoBlue más cercana (por distancia) a la ubicación seleccionada en el buscador superior.</p>
+            <div class="meteogram-controls" style="margin-bottom: 15px;">
+              <select id="meteoblueLocationSelect" class="meteogramModelSelect"></select>
+            </div>
+            <div class="meteogram-scroll-container">
+              <iframe src="https://www.meteoblue.com/es/tiempo/widget/meteogram/barcelona_espa%c3%b1a_3128760?geoloc=fixed&temperature_units=CELSIUS&windspeed_units=KILOMETER_PER_HOUR&precipitation_units=MILLIMETER&forecast_days=4&layout=dark&autowidth=auto&user_key=189c3b07dfa25fd3&embed_key=9423657a9da2c4cb&sig=41cbb52e376d71c0739c915dfeb31e3f1b8753cd735dd693c4ca93024996297a" frameborder="0" scrolling="NO" allowtransparency="true" sandbox="allow-same-origin allow-scripts allow-popups allow-popups-to-escape-sandbox" style="width: 90%;height: 700px;border: 0;overflow: hidden;"></iframe>
+              <div><a href="https://www.meteoblue.com/es/tiempo/semana/index" target="_blank" rel="noopener" class="meteoblue_link">meteoblue</a></div>
+            </div>
           </div>
-          <table id="meteogramTable" class="meteogram-table">
-            <thead id="meteogramTableHead"></thead>
-            <tbody id="meteogramTableBody"></tbody>
-          </table>
         </div>
       </div>
     </div>
-  </div>
-  <script src="script_predicciones.js"></script>
+    <script src="script_meteoblue_locations.js"></script>
+    <script src="script_predicciones.js"></script>
 </body>
 </html>
