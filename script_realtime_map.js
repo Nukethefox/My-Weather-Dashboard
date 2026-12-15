@@ -583,7 +583,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const sky = observation.match(/\b(CAVOK|NSC|NCD|SKC|CLR)\b/);
         if (sky) html += airportRow('Nubes', `${sky[1]} (${AIRPORT_COVER_NAMES[sky[1]]})`);
       }
-      if (Number.isFinite(report.vertVis)) html += airportRow('Visibilidad vertical', `${report.vertVis} ft`);
+      if (Number.isFinite(Number(report.vertVis)) && report.vertVis !== null && report.vertVis !== '') {
+        const vvFt = Number(report.vertVis) * 100;
+        html += airportRow('Visibilidad vertical', `${vvFt} ft (${Math.round(vvFt * 0.3048)} m)`);
+      }
       if (report.wxString) html += airportRow('Fenómenos', decodeAirportWeather(report.wxString));
 
       const rvrPattern = /\bR(\d{2}[LCR]?)\/([MP]?)(\d{4})(?:V([MP]?)(\d{4}))?(FT)?([UDN])?\b/g;
