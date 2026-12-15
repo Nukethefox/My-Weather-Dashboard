@@ -80,8 +80,8 @@ document.addEventListener('DOMContentLoaded', () => {
     geop500: { region: 'europa', mode: 'two', product: 'geop500', slots: ['ecmwf_eu', 'gfs_eu'], variants: { ecmwf_eu: 'classic' } },
     t850: { region: 'europa', mode: 'two', product: 't850', slots: ['ecmwf_eu', 'gfs_eu'], variants: { ecmwf_eu: 'classic' } },
     'precip-meso': { region: 'peninsula', mode: 'meso', product: 'precip', slots: ['classic'], variants: { harmonie: 'iberia', aromeIFS: 'classic' } },
-    'precip-global': { region: 'peninsula', mode: 'two-global', product: 'precip', slots: ['ecmwf', 'icon_eu'], variants: { ecmwf: 'classic' } },
-    harmonie: { region: 'peninsula', mode: 'single', product: 't2m', model: 'harmonie', variants: { harmonie: 'iberia' } }
+    'precip-global': { region: 'peninsula', mode: 'two-global', product: 'precip_acc', slots: ['ecmwf', 'arpege'], variants: { ecmwf: 'classic' } },
+    harmonie: { region: 'peninsula', mode: 'single', product: 'precip_acc', model: 'harmonie', variants: { harmonie: 'iberia' } }
   };
 
   const presetButtons = document.querySelectorAll('.preset-btn');
@@ -1939,7 +1939,14 @@ document.getElementById('fetchMeteogramBtn').addEventListener('click', async () 
   loadingEl.classList.remove('hidden');
 
   try {
-    const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=5&language=es&format=json`);
+    const normalize = (str = '') =>
+      str.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+    const parts = query.split(',');
+    const cityQuery = parts[0].trim();
+    const regionQuery = normalize(parts.slice(1).join(','));
+
+    const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cityQuery)}&count=10&language=es&format=json`);
     const geoData = await geoRes.json();
     if (!geoRes.ok) throw new Error('Error de geocodificación');
     if (request !== locationRequest) return;
@@ -1950,8 +1957,40 @@ document.getElementById('fetchMeteogramBtn').addEventListener('click', async () 
       return;
     }
 
-    const place = geoData.results.find(r => r.country_code === 'ES') || geoData.results[0];
-    const placeName = [place.name, place.admin1, place.country].filter(Boolean).join(', ');
+    const esResults = geoData.results.filter(r => r.country_code === 'ES');
+    const candidates = geoData.results;
+
+    let place = candidates[0];
+    if (regionQuery) {
+      const matchedRegion = candidates.find(r =>
+        normalize(r.admin1).includes(regionQuery) ||
+        normalize(r.admin2).includes(regionQuery) ||
+        normalize(r.admin3).includes(regionQuery)
+      );
+      if (matchedRegion) {
+        place = matchedRegion;
+      }
+    } else if (normalize(cityQuery) === 'piedrahita') {
+      const avilaMatch = (esResults.length > 0 ? esResults : candidates).find(r =>
+        normalize(r.admin1).includes('avila') || normalize(r.admin2).includes('avila')
+      );
+      if (avilaMatch) {
+        place = avilaMatch;
+      }
+    } else if (normalize(cityQuery) === 'andorra') {
+      const andorraCountryMatch = candidates.find(r =>
+        r.country_code === 'AD' && r.feature_code === 'PCLI'
+      ) || candidates.find(r => r.country_code === 'AD');
+      if (andorraCountryMatch) {
+        place = andorraCountryMatch;
+      }
+    } else if (esResults.length > 0) {
+      place = esResults[0];
+    }
+
+    const placeName = [place.name, place.admin2, place.admin1, place.country]
+      .filter((v, i, arr) => Boolean(v) && arr.indexOf(v) === i)
+      .join(', ');
 
     loadLocation(place.latitude, place.longitude, placeName);
   } catch (err) {

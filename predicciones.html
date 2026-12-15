@@ -135,8 +135,11 @@
         <div id="tab-traditional" class="tab-panel active">
           <div class="unified-modal-section summary-section">
             <h2 class="section-title">Resumen de 4 días</h2>
-            <p class="summary-explanation">Media de todos los modelos disponibles. <br>Lluvia: porcentaje de modelos que indican lluvia o chubascos, y acumulado medio de los que la indican.<br>Viento: entre paréntesis aparece el pico máximo y a que hora se da.<br>Nieve nueva: media de la suma de la nieve nueva que da cada modelo en las 8 horas de cada franja horaria.<br>Profundidad de nieve: media de la profundidad de nieve que da cada modelo al fin de cada franja horaria.</p>
-            <p class="summary-explanation">Los iconos son orientativos: los de lluvia aparecen cuando al menos un 30 % de modelos preveen lluvia con 0,5 mm de media entre ellos. Los iconos de viento y rachas tienen en cuenta medias de cada franja de ocho horas, no picos puntuales.</p>
+            <details class="summary-info">
+              <summary>INFO</summary>
+              <p class="summary-explanation">Media de todos los modelos disponibles. <br>Lluvia: porcentaje de modelos que indican lluvia o chubascos, y acumulado medio de los que la indican.<br>Viento: entre paréntesis aparece el pico máximo y a qué hora se da.<br>Nieve nueva: media de la suma de la nieve nueva que da cada modelo en las 8 horas de cada franja horaria.<br>Profundidad de nieve: media de la profundidad de nieve que da cada modelo al fin de cada franja horaria.</p>
+              <p class="summary-explanation">Los iconos son orientativos: los de lluvia aparecen cuando al menos un 30 % de modelos prevén lluvia con 0,5 mm de media entre ellos. Los iconos de viento y rachas tienen en cuenta medias de cada franja de ocho horas, no picos puntuales.</p>
+            </details>
             <div id="fourDaySummary" class="five-day-summary-container">
               Busca una ubicación para ver el resumen.
             </div>
@@ -198,7 +201,10 @@
         <div id="tab-meteoblue" class="tab-panel">
           <div class="unified-modal-section">
             <h2 class="section-title">Meteograma MeteoBlue</h2>
-            <p class="summary-explanation">MeteoBlue suele ofrecer predicciones más precisas que los modelos tradicionales gracias al uso de aprendizaje con Inteligencia Artificial, que analiza el comportamiento meteorológico histórico en cada región y lo compara con el resto de modelos. Esto puede mejorar la precisión de las predicciones, especialmente a escala local.<br>El widget carga automáticamente la ubicación de MeteoBlue más cercana (por distancia) a la ubicación seleccionada en el buscador superior.</p>
+            <details class="summary-info">
+              <summary>INFO</summary>
+              <p class="summary-explanation">MeteoBlue suele ofrecer predicciones más precisas que los modelos tradicionales gracias al uso de aprendizaje con Inteligencia Artificial, que analiza el comportamiento meteorológico histórico en cada región y lo compara con el resto de modelos. Esto puede mejorar la precisión de las predicciones, especialmente a escala local.<br>El widget carga automáticamente la ubicación de MeteoBlue más cercana (por distancia) a la ubicación seleccionada en el buscador superior.</p>
+            </details>
             <div class="meteogram-controls" style="margin-bottom: 15px;">
               <select id="meteoblueLocationSelect" class="meteogramModelSelect"></select>
             </div>
@@ -210,7 +216,8 @@
         </div>
       </div>
     </div>
-    <script src="script_meteoblue_locations.js"></script>
-    <script src="script_predicciones.js"></script>
+  </div>
+  <script src="script_meteoblue_locations.js"></script>
+  <script src="script_predicciones.js"></script>
 </body>
 </html>
