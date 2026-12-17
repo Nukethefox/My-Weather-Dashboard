@@ -2708,6 +2708,27 @@ function renderMeteogram(data) {
       if (hasThunderstorm) thunderstormModels.push(key);
     });
 
+    const rainHourlyPeak = indices.reduce((peak, index) => {
+      const hourlyValues = COMPARE_MODELS.map(({ key }) => {
+        const rain = hourly[`rain_${key}`]?.[index];
+        const showers = hourly[`showers_${key}`]?.[index];
+        if (!Number.isFinite(rain) && !Number.isFinite(showers)) {
+          return null;
+        }
+        return (Number.isFinite(rain) ? rain : 0) +
+        (Number.isFinite(showers) ? showers : 0);
+      }).filter(Number.isFinite);
+      if (!hourlyValues.length) return peak;
+      const mean = average(hourlyValues);
+      if (!peak || mean > peak.value) {
+        return {
+          value: mean,
+          time: hourly.time[index].slice(11, 16)
+        };
+      }
+      return peak;
+    }, null);
+
     const rainyModels = rainTotals.filter(value => value > 0);
     let direction = '—';
     if (directions.length) {
@@ -2740,6 +2761,7 @@ function renderMeteogram(data) {
       rainPercent: rainTotals.length ? Math.round(100 * rainyModels.length / rainTotals.length) : null,
       rainAmount: rainTotals.length ? (rainyModels.length ? average(rainyModels) : 0) : null,
       rainModels: rainTotals.length,
+      rainHourlyPeak: rainHourlyPeak,
       rainyModels: rainyModels.length,
       direction,
       wind: average(winds),
@@ -2794,6 +2816,10 @@ function renderMeteogram(data) {
   }
 
   function renderfourDaySummary(data) {
+    const RAIN_8H_WARNING = 15;
+    const RAIN_8H_ALERT = 25;
+    const RAIN_PEAK_WARNING = 4;
+    const RAIN_PEAK_ALERT = 7;
     if (!data.daily?.time || !data.hourly?.time) throw new Error('Datos de resumen incompletos');
     const format = (value, unit) => value === null ? '—' : `${value.toFixed(1)} ${unit}`;
     const formatPeak = peak => peak ? `(${format(peak.value, 'km/h,')} ${peak.time})` : '';
@@ -2813,7 +2839,11 @@ function renderMeteogram(data) {
         ? `${summaries[0].rainModels} de ${COMPARE_MODELS.length} modelos con datos disponibles`
         : `Modelos con datos: ${summaries.map((summary, i) => `${periods[i]}= ${summary.rainModels} de ${COMPARE_MODELS.length}`).join(' · ')}`;
       const periodCards = summaries.map((half, index) => {
-        const rain = half.rainPercent === null ? '—' : `${half.rainPercent}% · ${format(half.rainAmount, 'mm en 8h')}`;
+        const rainAmountClass = half.rainAmount >= RAIN_8H_ALERT? 'rain-alert': half.rainAmount >= RAIN_8H_WARNING? 'rain-warning': '';
+        const rainPeakClass = half.rainHourlyPeak?.value >= RAIN_PEAK_ALERT? 'rain-alert': half.rainHourlyPeak?.value >= RAIN_PEAK_WARNING? 'rain-warning': '';
+        const rainAmountText = `<span class="${rainAmountClass}">${format(half.rainAmount, 'mm en 8h')}</span>`;
+        const rainPeakText = half.rainHourlyPeak?.value >= 0.05? ` (<span class="${rainPeakClass}">${format(half.rainHourlyPeak.value, 'mm/h')}</span>, ${half.rainHourlyPeak.time})`: '';
+        const rain = half.rainPercent === null? '—': `${half.rainPercent}% · ${rainAmountText}${rainPeakText}`;
         const rainCount = half.rainModels
           ? `indicada por ${half.rainyModels} de ${half.rainModels} modelos`
           : 'Sin datos de lluvia';
