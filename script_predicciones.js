@@ -2813,7 +2813,7 @@ function renderMeteogram(data) {
         ? `${summaries[0].rainModels} de ${COMPARE_MODELS.length} modelos con datos disponibles`
         : `Modelos con datos: ${summaries.map((summary, i) => `${periods[i]}= ${summary.rainModels} de ${COMPARE_MODELS.length}`).join(' · ')}`;
       const periodCards = summaries.map((half, index) => {
-        const rain = half.rainPercent === null ? '—' : `${half.rainPercent}% · ${format(half.rainAmount, 'mm/h')}`;
+        const rain = half.rainPercent === null ? '—' : `${half.rainPercent}% · ${format(half.rainAmount, 'mm en 8h')}`;
         const rainCount = half.rainModels
           ? `indicada por ${half.rainyModels} de ${half.rainModels} modelos`
           : 'Sin datos de lluvia';
