@@ -7,7 +7,7 @@ from urllib.request import Request, urlopen
 
 
 def expected_run(now):
-    reference = now.astimezone(timezone.utc) - timedelta(hours=4, minutes=30)
+    reference = now.astimezone(timezone.utc) - timedelta(hours=3, minutes=30)
     return reference.replace(
         hour=(reference.hour // 6) * 6, minute=0, second=0, microsecond=0
     ).strftime("%Y%m%d%H")
