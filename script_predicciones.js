@@ -81,7 +81,7 @@ document.addEventListener('DOMContentLoaded', () => {
     t850: { region: 'europa', mode: 'two', product: 't850', slots: ['ecmwf_eu', 'gfs_eu'], variants: { ecmwf_eu: 'classic' } },
     'precip-meso': { region: 'peninsula', mode: 'meso', product: 'precip', slots: ['classic'], variants: { harmonie: 'iberia', aromeIFS: 'classic' } },
     'precip-global': { region: 'peninsula', mode: 'two-global', product: 'precip_acc', slots: ['ecmwf', 'arpege'], variants: { ecmwf: 'classic' } },
-    harmonie: { region: 'peninsula', mode: 'single', product: 'precip_acc', model: 'harmonie', variants: { harmonie: 'iberia' } }
+    harmonie: { region: 'peninsula', mode: 'single', product: 'precip', model: 'harmonie', variants: { harmonie: 'iberia' } }
   };
 
   const presetButtons = document.querySelectorAll('.preset-btn');
