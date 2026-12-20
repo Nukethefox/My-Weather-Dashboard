@@ -854,12 +854,14 @@ input[type="datetime-local"]:focus {
   border-radius: 1px;
 }
 
-.legend-light-blue { background: #89aeff; }
-.legend-blue { background: #2735fc; }
-.legend-green { background: #00e400; }
-.legend-yellow { background: #ffe600; }
-.legend-red { background: #ff0000; }
-.legend-pink { background: #ff00b7; }
+.legend-ice-blue { background: #c8f0ff; }
+.legend-light-blue { background: #7394ff; }
+.legend-blue { background: #260dff; }
+.legend-green { background: #00bd0a; }
+.legend-yellow { background: #ecd500; }
+.legend-red { background: #c61818; }
+.legend-dark-red { background: #780023; }
+.legend-pink { background: #dfb4de; }
 .legend-white { background: #fff; border: 1px solid #91a4b8; }
 
 @media (max-width: 520px) {
