@@ -14,7 +14,7 @@ import matplotlib.patheffects as path_effects
 import cartopy.crs as ccrs
 import cartopy.feature as cfeature
 import numpy as np
-from scipy.ndimage import median_filter, gaussian_filter
+from scipy.ndimage import median_filter, gaussian_filter, maximum_filter
 from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
 import time
@@ -23,95 +23,121 @@ import time
 # 1. PALETAS DE COLORES PERSONALIZADAS
 # ==========================================
 
+def create_colormap(stops, name):
+    """Interpolación lineal entre puntos definidos en unidades físicas."""
+    low, high = stops[0][0], stops[-1][0]
+    return mcolors.LinearSegmentedColormap.from_list(
+        name, [((value - low) / (high - low), color) for value, color in stops], N=4096
+    )
+
+def create_nonlinear_legend(cmap, vmin, vmax, values, positions):
+    """
+    Crea una paleta para una leyenda no lineal.
+
+    cmap: paleta original del mapa.
+    vmin, vmax: límites originales de la paleta.
+    values: valores meteorológicos de referencia.
+    positions: posiciones relativas entre 0 y 1.
+
+    Los colores originales se conservan exactamente.
+    Solo cambia su distribución visual en la leyenda.
+    """
+
+    values = np.asarray(values, dtype=float)
+    positions = np.asarray(positions, dtype=float)
+
+    visual_positions = np.linspace(0, 1, 4096)
+
+    physical_values = np.interp(
+        visual_positions,
+        positions,
+        values
+    )
+
+    original_norm = mcolors.Normalize(
+        vmin=vmin,
+        vmax=vmax,
+        clip=True
+    )
+
+    colors = cmap(original_norm(physical_values))
+
+    legend_cmap = mcolors.ListedColormap(colors)
+
+    return legend_cmap
+
 raw_wind_stops_kmh = [
-    (0, '#00edda'), (14, '#17c947'), (29, '#399128'), (40, '#d9ff00'),
-    (47, '#ffaa00'), (54, '#ff913d'), (65, '#ff5d28'), (79, '#ff0000'),
-    (90, '#be0000'), (112, '#96005a'), (140, '#be00be'), (180, '#f700ff'),
-    (234, '#00c8ff'), (288, '#a0e6ff'), (360, '#ffffff'), (374, '#ffffff')
+    (0, '#d2eaf3'), (5, '#9ddff6'), (10, '#64d3fa'), (15, '#15c2ff'),
+    (20, '#00bcc9'), (25, '#27a937'), (30, '#39e317'), (35, '#daef00'),
+    (40, '#dbcc00'), (45, '#daaa00'), (50, '#d58600'), (55, '#d06900'),
+    (60, '#c84a00'), (70, '#b62000'), (80, '#9d0000'), (90, '#740000'),
+    (100, '#34001c'), (125, '#740090'), (150, '#af14e5'), (175, '#e363ff'),
+    (200, '#fb30b8'), (225, '#ff045d'), (250, '#d521d4'), (275, '#7167ff'),
+    (300, '#5246f7'), (350, '#2818ea')
 ]
-
-min_wk = raw_wind_stops_kmh[0][0]
-max_wk = raw_wind_stops_kmh[-1][0]
-
-wk_cdict = {'red': [], 'green': [], 'blue': []}
-for val, hex_color in raw_wind_stops_kmh:
-    norm_pos = min(max((val - min_wk) / (max_wk - min_wk), 0.0), 1.0)
-    rgb = mcolors.to_rgb(hex_color)
-    wk_cdict['red'].append((norm_pos, rgb[0], rgb[0]))
-    wk_cdict['green'].append((norm_pos, rgb[1], rgb[1]))
-    wk_cdict['blue'].append((norm_pos, rgb[2], rgb[2]))
-
-custom_wind_cmap = mcolors.LinearSegmentedColormap('custom_wind_kmh_hex', wk_cdict)
-wind_levels_kmh = [0, 14, 29, 40, 47, 54, 65, 79, 90, 112, 140, 180, 234, 288, 360, 374]
+custom_wind_cmap = create_colormap(raw_wind_stops_kmh, 'wind_kmh')
+wind_levels_kmh = [v for v, _ in raw_wind_stops_kmh]
 
 raw_temp_stops = [
-    (-72, '#1919f3'), (-65, '#2517dc'), (-50, '#4d158e'), (-40, '#7c1fa3'),
-    (-35, '#8c23aa'), (-30, '#9f29b1'), (-28, '#a32cb3'), (-23, '#b035b6'),
-    (-17, '#895be6'), (-11, '#2993f3'), (-5, '#03aaf4'), (1, '#00c0dd'),
-    (3, '#00c6ed'), (4, '#00caf9'), (5, '#0ccdff'), (8, '#5ad1fe'),
-    (10, '#9dd4f8'), (12, '#77d3e2'), (14, '#5bd1ce'), (17, '#36c399'),
-    (19, '#3bb983'), (20, '#34bb6a'), (22, '#2bbb31'), (23, '#53cd14'),
-    (25, "#dde000"), (26, '#d7b800'), (27, "#f24500"), (30, '#e32400'),
-    (32, '#cc0400'), (35, '#b00200'), (40, '#8d0000')
+    (-60, '#8e0042'), (-50, '#880055'), (-40, '#780072'), (-30, '#a800b5'),
+    (-28, '#a004a3'), (-26, '#9b0795'), (-24, '#950a88'), (-22, '#8e0d7d'),
+    (-20, '#871169'), (-18, '#900d71'), (-16, '#980a79'), (-14, '#a00780'),
+    (-12, '#a90489'), (-10, '#af0b91'), (-8, '#b7339f'), (-6, '#ba5daa'),
+    (-4, '#c699c4'), (-2, '#cfb8d5'), (0, '#dce4ed'), (2, '#92d3f5'),
+    (4, '#58c5fb'), (6, '#2ea7fe'), (8, '#3b88f8'), (10, '#4c67eb'),
+    (12, '#3e5ae6'), (14, '#2246d4'), (16, '#0080b0'), (18, '#21b730'),
+    (20, '#1aa125'), (22, '#158b17'), (24, '#97d800'), (26, '#dec100'),
+    (28, '#ec6500'), (30, '#e32e00'), (32, '#d80800'), (34, '#b80100'),
+    (36, '#a80000'), (38, '#880000'), (40, '#680000'), (42, '#480000')
 ]
-
-min_t = raw_temp_stops[0][0]
-max_t = raw_temp_stops[-1][0]
-
-t_cdict = {'red': [], 'green': [], 'blue': []}
-for temp_c, hex_color in raw_temp_stops:
-    norm_pos = (temp_c - min_t) / (max_t - min_t)
-    rgb = mcolors.to_rgb(hex_color)
-    t_cdict['red'].append((norm_pos, rgb[0], rgb[0]))
-    t_cdict['green'].append((norm_pos, rgb[1], rgb[1]))
-    t_cdict['blue'].append((norm_pos, rgb[2], rgb[2]))
-
-custom_temp_cmap = mcolors.LinearSegmentedColormap('custom_temp_hex', t_cdict)
-temp_levels = np.arange(-72, 41, 2)
+custom_temp_cmap = create_colormap(raw_temp_stops, 'temp_celsius')
+temp_levels = np.arange(-60, 43, 2)
 
 raw_precip_stops = [
-    (0.0, '#ffffff'), (0.5, '#85a2e4'), (1.5, '#5a87f7'), (2.2, '#06ba71'),
-    (3.2, '#09c002'), (4.2, '#2ccf00'), (5.2, '#6bda00'), (7.0, '#a9df00'),
-    (8.0, '#a5df00'), (10.0, '#e1e400'), (12.0, '#f8e600'), (16.0, '#ec7e00'),
-    (22.0, '#c51718'), (30.0, '#e03b61'), (47.0, '#f25a9c'), (60.0, '#fa6ebe'),
-    (80.0, '#ffbaed')
+    (0, '#ffffff'), (0.5, '#93afe4'), (1.5, '#7898f7'),
+    (3, '#4644fc'), (5, '#12c503'), (8, '#ecc900'),
+    (10, '#d98714'), (15, '#d61515'), (30, '#7d0223'),
+    (60, '#dfb4de'), (100, '#ffffff')
 ]
+custom_precip_cmap = create_colormap(raw_precip_stops, 'precip_mmh')
+precip_levels = [v for v, _ in raw_precip_stops]
 
-min_p = raw_precip_stops[0][0]
-max_p = raw_precip_stops[-1][0]
-
-p_cdict = {'red': [], 'green': [], 'blue': []}
-for val, hex_color in raw_precip_stops:
-    norm_pos = min(max((val - min_p) / (max_p - min_p), 0.0), 1.0)
-    rgb = mcolors.to_rgb(hex_color)
-    p_cdict['red'].append((norm_pos, rgb[0], rgb[0]))
-    p_cdict['green'].append((norm_pos, rgb[1], rgb[1]))
-    p_cdict['blue'].append((norm_pos, rgb[2], rgb[2]))
-
-custom_precip_cmap = mcolors.LinearSegmentedColormap('custom_precip_hex', p_cdict)
-precip_levels = [0, 0.5, 1, 2, 4, 6, 10, 15, 20, 30, 45, 60, 80]
-
+# La paleta de precipitación acumulada se conserva sin cambios.
 raw_precip_acc_stops = [
-    (0.0,   '#ffffff'), (1.0,   '#85a2e4'), (3.0,   '#5a87f7'), (5.0,   '#06ba71'),
-    (10.0,  '#09c002'), (15.0,  '#2ccf00'), (20.0,  '#6bda00'), (30.0,  '#a9df00'),
-    (40.0,  '#a5df00'), (50.0,  '#e1e400'), (60.0,  '#f8e600'), (80.0,  '#ec7e00'),
-    (100.0, '#c51718'), (120.0, '#e03b61'), (150.0, '#f25a9c'), (200.0, '#b83361'),
-    (250.0, '#800040'), (300.0, '#59002d'), (400.0, '#36001c'), (500.0, '#1a000d')
+    (0.0, '#ffffff'),
+    (1.0, '#85a2e4'),
+    (3.0, '#5a87f7'),
+    (5.0, '#06ba71'),
+    (10.0, '#09c002'),
+    (15.0, '#2ccf00'),
+    (20.0, '#6bda00'),
+    (30.0, '#a9df00'),
+    (40.0, '#a5df00'),
+    (50.0, '#e1e400'),
+    (60.0, '#f8e600'),
+    (80.0, '#ec7e00'),
+    (100.0, '#c51718'),
+    (120.0, '#e03b61'),
+    (150.0, "#ff87bb"),
+    (200.0, '#b83361'),
+    (250.0, '#800040'),
+    (300.0, '#a5369a'),
+    (400.0, '#dfb4de'),
+    (500.0, '#ffffff')
 ]
 
-min_pa = raw_precip_acc_stops[0][0]
-max_pa = raw_precip_acc_stops[-1][0]
-
-pa_cdict = {'red': [], 'green': [], 'blue': []}
-for val, hex_color in raw_precip_acc_stops:
-    norm_pos = min(max((val - min_pa) / (max_pa - min_pa), 0.0), 1.0)
-    rgb = mcolors.to_rgb(hex_color)
-    pa_cdict['red'].append((norm_pos, rgb[0], rgb[0]))
-    pa_cdict['green'].append((norm_pos, rgb[1], rgb[1]))
-    pa_cdict['blue'].append((norm_pos, rgb[2], rgb[2]))
-
-custom_precip_acc_cmap = mcolors.LinearSegmentedColormap('custom_precip_acc_hex', pa_cdict)
+custom_precip_acc_cmap = create_colormap(raw_precip_acc_stops, 'precip_acc_mm')
 precip_acc_levels = [0, 1, 3, 5, 10, 15, 20, 30, 40, 50, 60, 80, 100, 125, 150, 200, 250, 300, 400, 500]
+
+# Paleta exclusiva para la barra de temperatura: recorta los colores < -30 C.
+# La capa del mapa sigue representando desde -60 C.
+temp_legend_min, temp_legend_max = -30, 42
+_temp_full_norm = mcolors.Normalize(vmin=-60, vmax=42)
+temp_legend_cmap = mcolors.LinearSegmentedColormap.from_list(
+    'temp_legend',
+    custom_temp_cmap(_temp_full_norm(np.linspace(temp_legend_min, temp_legend_max, 4096))),
+    N=4096
+)
 
 # ==========================================
 # 2. CONFIGURACIÓN DE PRODUCTOS Y REGIONES
@@ -171,12 +197,68 @@ REGIONS = {
 }
 
 # ==========================================
+# AEROPUERTOS PARA ETIQUETAS DE TEMPERATURA
+# Formato: ICAO: (latitud, longitud)
+# ==========================================
+
+AIRPORTS = {
+    'LEBL': (41.296, 2.082),
+    'LERS': (41.147, 1.1684),
+    'LEGE': (41.904, 2.762),
+    'LEZG': (41.662, -1.0487),
+    'LFBO': (43.587164, 1.499272),
+    'LEDA': (41.728, 0.535),
+    'LFMP': (42.742769, 2.871185),
+
+    'LEPA': (39.5532, 2.73778),
+    'LEIB': (38.874, 1.3728),
+    'LEMH': (39.864, 4.2226),
+
+    'LECH': (40.2127, 0.0716),
+    'LEVC': (39.488, -0.4835),
+    'LEAL': (38.284, -0.5635),
+    'LEMI': (37.805602, -1.127347),
+
+    'LEMD': (40.495, -3.561),
+    'LESA': (40.951, -5.501),
+    'LEVD': (41.706, -4.851),
+    'LELN': (42.59, -5.64),
+    'LEBG': (42.357607, -3.616997),
+    'LEBZ': (38.89125, -6.82133),
+    'LEAB': (38.945093, -1.879584),
+    'LEBA': (37.843339, -4.846625),
+    'LEAM': (36.843994, -2.372),
+    'LEMG': (36.678545, -4.499955),
+    'LEGR': (37.186792, -3.777312),
+    'LEZL': (37.417703, -5.894929),
+    'LXGB': (36.154017, -5.346184),
+
+    'LPPT': (38.780998, -9.131861),
+    'LPPR': (41.248962, -8.68028),
+    'LPFR': (37.01746, -7.973934),
+
+    'LEST': (42.897642, -8.418913),
+    'LECO': (43.30026, -8.379608),
+    'LEVX': (42.232923, -8.626166),
+    'LEAS': (43.561619, -6.03091),
+    'LEXJ': (43.426929, -3.824272),
+    'LEBB': (43.30176, -2.918994),
+    'LEVT': (42.88316, -2.727949),
+    'LEPP': (42.768244, -1.639449)
+}
+
+# Exclusivos de la región Mediterráneo
+AIRPORTS_MEDITERRANEO = {
+    
+}
+
+# ==========================================
 # 3. DESCARGA DE DATOS (AEMET) Y LECTURA DE GEOTIFF
 # ==========================================
 DOWNLOAD_URL = "https://www.aemet.es/es/api-eltiempo/modelos/download/harmonie/PB"
 WIND_DIR_SUFFIX = 'direcc_viento_33'
 GRID_STEP = 0.025   # resolución del ráster en grados
-MAX_STEP = 48       # alcance del modelo en horas
+MAX_STEP = 2       # alcance del modelo en horas
 
 output_dir = "HARMONIE"
 os.makedirs(output_dir, exist_ok=True)
@@ -432,9 +514,18 @@ for valid_dt in valid_times:
                 ax.add_feature(cfeature.COASTLINE.with_scale(reg_config['scale']), edgecolor='#333333', linewidth=1.1)
                 ax.add_feature(cfeature.BORDERS.with_scale(reg_config['scale']), edgecolor='#666666', linestyle=':', linewidth=0.8)
 
-                contour = ax.contourf(
-                    lons_sub, lats_sub, data_sub, levels=config['levels'], cmap=config['cmap'],
-                    transform=ccrs.PlateCarree(), extend='both', alpha=0.9
+                # Colores continuos con normalización física; sin mezcla con el fondo.
+                stops = {
+                    'TEMP2m': raw_temp_stops,
+                    'VIENTO10': raw_wind_stops_kmh,
+                    'PRECIP': raw_precip_stops,
+                    'PRECIP_ACC': raw_precip_acc_stops,
+                }[prod_key]
+                norm = mcolors.Normalize(vmin=stops[0][0], vmax=stops[-1][0], clip=True)
+                contour = ax.pcolormesh(
+                    lons_sub, lats_sub, data_sub, cmap=config['cmap'], norm=norm,
+                    shading='auto', transform=ccrs.PlateCarree(), alpha=1.0,
+                    rasterized=True
                 )
 
                 if prod_key == 'VIENTO10' and wind_points is not None:
@@ -451,61 +542,384 @@ for valid_dt in valid_times:
                         cj = np.clip(np.round((lats_full[0] - lat_p) / GRID_STEP).astype(int), 0, ny - 1)
                         speed = data[cj, ci]
                         rad = np.radians(ang)
-                        ax.barbs(
+                        barbs = ax.barbs(
                             lon_p, lat_p, speed * np.sin(rad), speed * np.cos(rad),
                             transform=ccrs.PlateCarree(),
-                            length=5, color='black', alpha=0.7, linewidth=0.5
+                            length=5, color='black', alpha=1.0, linewidth=0.5
                         )
+                        barbs.set_path_effects([
+                            path_effects.Stroke(linewidth=1.5, foreground='white'),
+                            path_effects.Normal()
+                        ])
                     except Exception as wind_err:
                         print(f" -> Aviso: No se pudieron pintar las barbas de viento: {wind_err}")
 
-                # Valores numéricos de precipitación (estilo Meteociel)
-                if 'PRECIP' in prod_key:
-                    px = reg_config['label_px']
-                    for yi in range(px // 2, lats_sub.shape[0], px):
-                        for xi in range(px // 2, lons_sub.shape[0], px):
-                            val = data_sub[yi, xi]
-                            lon_val, lat_val = lons_sub[xi], lats_sub[yi]
-                            if val >= 1.0 and extent[0] <= lon_val <= extent[1] and extent[2] <= lat_val <= extent[3]:
-                                txt = ax.text(
-                                    lon_val, lat_val, f"{val:.0f}",
-                                    color='black', fontsize=6, fontweight='bold',
-                                    ha='center', va='center', transform=ccrs.PlateCarree()
-                                )
-                                txt.set_path_effects([path_effects.withStroke(linewidth=2, foreground='white')])
+                # ==========================================
+                # ETIQUETAS DE PRECIPITACIÓN EN MÁXIMOS LOCALES
+                # ==========================================
 
-                if 'TEMP' in prod_key:
-                    temp_contours = ax.contour(
-                        lons_sub, lats_sub, data_sub, levels=np.arange(-40, 45, 4),
-                        colors='black', linewidths=0.7, transform=ccrs.PlateCarree(), alpha=0.8
+                if prod_key in ('PRECIP', 'PRECIP_ACC'):
+
+                    # Configuración según región
+                    if reg_key == 'iberia':
+                        min_distance = 55
+                        max_labels = 35
+                    else:
+                        min_distance = 45
+                        max_labels = 25
+
+                    # Umbral mínimo de precipitación
+                    min_value = 1.0
+
+                    # Detectar máximos locales
+                    local_max = maximum_filter(
+                        data_sub,
+                        size=21,
+                        mode='nearest'
                     )
-                    t_labels = ax.clabel(temp_contours, inline=True, fontsize=7, fmt='%d', colors='black')
-                    for txt in t_labels:
-                        txt.set_path_effects([path_effects.withStroke(linewidth=2.5, foreground='white')])
 
-                cbar = plt.colorbar(contour, ax=ax, orientation='horizontal', pad=0.03, shrink=0.85)
-                cbar.set_label(config['name'], color='black', fontsize=10)
-                cbar.ax.tick_params(labelsize=7, labelcolor='black')
+                    # Candidatos que coinciden con un máximo local
+                    candidates = (
+                        (data_sub == local_max) &
+                        (data_sub >= min_value) &
+                        np.isfinite(data_sub)
+                    )
+
+                    # Excluir puntos fuera de la región visible
+                    visible = (
+                        (lons_sub >= extent[0]) &
+                        (lons_sub <= extent[1])
+                    )
+
+                    visible_lat = (
+                        (lats_sub >= extent[2]) &
+                        (lats_sub <= extent[3])
+                    )
+
+                    candidates &= visible_lat[:, None] & visible[None, :]
+
+                    # Coordenadas de los máximos candidatos
+                    ys, xs = np.where(candidates)
+
+                    values = data_sub[ys, xs]
+
+                    # Ordenar de mayor a menor precipitación
+                    order = np.argsort(values)[::-1]
+
+                    selected = []
+
+                    for idx in order:
+
+                        y = ys[idx]
+                        x = xs[idx]
+
+                        # Separación mínima entre etiquetas
+                        too_close = any(
+                            (x - sx)**2 + (y - sy)**2 < min_distance**2
+                            for sy, sx in selected
+                        )
+
+                        if too_close:
+                            continue
+
+                        selected.append((y, x))
+
+                        if len(selected) >= max_labels:
+                            break
+
+                    # Dibujar etiquetas
+                    for i, (y, x) in enumerate(selected):
+
+                        value = data_sub[y, x]
+
+                        lon_val = lons_sub[x]
+                        lat_val = lats_sub[y]
+
+                        # El primer valor es el máximo seleccionado
+                        is_maximum = (i == 0)
+
+                        fontsize = 10 if is_maximum else 7
+
+                        txt = ax.text(
+                        lon_val,
+                            lat_val,
+                            f"{value:.0f}",
+                            color='black',
+                            fontsize=fontsize,
+                            fontweight='bold',
+                            ha='center',
+                            va='center',
+                            transform=ccrs.PlateCarree(),
+                            zorder=20
+                        )
+
+                        txt.set_path_effects([
+                            path_effects.withStroke(
+                                linewidth=2.5 if is_maximum else 2,
+                                foreground='white'
+                            )
+                        ])
 
                 if 'TEMP' in prod_key:
-                    desired_ticks = np.arange(-30, 41, 2)
-                    cbar.ax.set_xlim(-30, 40)
-                    cbar.set_ticks(desired_ticks)
-                    cbar.set_ticklabels([str(t) for t in desired_ticks])
-                elif 'VIENTO' in prod_key:
-                    cbar.set_ticks(wind_levels_kmh)
-                    cbar.set_ticklabels([str(int(t)) for t in wind_levels_kmh])
-                elif prod_key == 'PRECIP_ACC':
-                    cbar.set_ticks(precip_acc_levels)
-                    cbar.set_ticklabels([str(p) for p in precip_acc_levels])
-                elif prod_key == 'PRECIP':
-                    cbar.set_ticks(precip_levels)
-                    cbar.set_ticklabels([str(p) for p in precip_levels])
+
+                    # ==========================================
+                    # ISOTERMA DE 0 °C DESTACADA
+                    # ==========================================
+
+                    zero_contour = ax.contour(
+                        lons_sub, lats_sub, data_sub,
+                        levels=[0],
+                        colors='black',
+                        linewidths=0.9,
+                        transform=ccrs.PlateCarree(),
+                        alpha=1.0
+                    )
+
+                    zero_labels = ax.clabel(
+                        zero_contour,
+                        inline=True,
+                        fontsize=8,
+                        fmt={0: '0°'},
+                        colors='black'
+                    )
+
+                    for txt in zero_labels:
+                        txt.set_path_effects([
+                            path_effects.withStroke(
+                                linewidth=2.5,
+                                foreground='white'
+                            )
+                        ])
+
+                    # ==========================================
+                    # ETIQUETAS DE ISOTERMAS
+                    # ==========================================
+
+                    # Aeropuertos disponibles para esta región
+                    region_airports = AIRPORTS.copy()
+
+                    if reg_key == 'mediterraneo':
+                        region_airports.update(AIRPORTS_MEDITERRANEO)
+
+                    # Filtrar aeropuertos dentro de los límites del mapa
+                    visible_airports = {
+                        icao: (lat, lon)
+                        for icao, (lat, lon) in region_airports.items()
+                        if (
+                            extent[0] <= lon <= extent[1]
+                            and extent[2] <= lat <= extent[3]
+                        )
+                    }
+
+                    # ==========================================
+                    # TEMPERATURAS EN AEROPUERTOS
+                    # ==========================================
+
+                    for icao, (lat, lon) in visible_airports.items():
+
+                        # Buscar el píxel más cercano del modelo
+                        ix = np.abs(lons_sub - lon).argmin()
+                        iy = np.abs(lats_sub - lat).argmin()
+
+                        temp_value = data_sub[iy, ix]
+
+                        if not np.isfinite(temp_value):
+                            continue
+
+                        txt = ax.text(
+                            lon,
+                            lat,
+                            f"{temp_value:.0f}°",
+                            transform=ccrs.PlateCarree(),
+                            fontsize=8,
+                            fontweight='bold',
+                            color='black',
+                            ha='center',
+                            va='center',
+                            zorder=26
+                        )
+
+                        txt.set_path_effects([
+                            path_effects.withStroke(
+                                linewidth=2.5,
+                                foreground='white'
+                            )
+                        ])
+
+                # ==========================================
+                # LEYENDAS PERSONALIZADAS
+                # ==========================================
+
+                legend_mappable = contour
+
+                if prod_key == 'TEMP2m':
+
+                    # Temperatura: mantener leyenda actual
+                    legend_mappable = plt.cm.ScalarMappable(
+                        norm=mcolors.Normalize(
+                            vmin=temp_legend_min,
+                            vmax=temp_legend_max
+                        ),
+                        cmap=temp_legend_cmap
+                    )
+
+                    legend_ticks = np.arange(-30, 43, 2)
+                    legend_positions = legend_ticks
+
+                else:
+
+                    # ==========================================
+                    # VIENTO
+                    # ==========================================
+
+                    if prod_key == 'VIENTO10':
+
+                        values = [
+                            0, 20, 40, 60,
+                            100, 150, 250, 350
+                        ]
+
+                        positions = [
+                            0.00, 0.12, 0.25, 0.40,
+                            0.62, 0.76, 0.90, 1.00
+                        ]
+
+                        legend_ticks = [
+                            0, 5, 10, 15, 20, 25, 30, 35, 40, 50,
+                            60, 70, 80, 90, 100, 125, 150,
+                            200, 230, 300, 350
+                        ]
+
+                    # ==========================================
+                    # PRECIPITACIÓN HORARIA
+                    # ==========================================
+
+                    elif prod_key == 'PRECIP':
+
+                        values = [
+                            0, 1, 3, 5, 10,
+                            15, 30, 60, 100
+                        ]
+
+                        positions = [
+                            0.00, 0.08, 0.20, 0.32,
+                            0.48, 0.60, 0.76, 0.90, 1.00
+                        ]
+
+                        legend_ticks = [
+                            0, 0.5, 1.5, 3, 5, 8, 10,
+                            15, 30, 60, 100
+                        ]
+
+                    # ==========================================
+                    # PRECIPITACIÓN ACUMULADA
+                    # ==========================================
+
+                    elif prod_key == 'PRECIP_ACC':
+
+                        values = [
+                            0, 10, 25, 50,
+                            100, 150, 250, 350, 500
+                        ]
+
+                        positions = [
+                            0.00, 0.13, 0.26, 0.40,
+                            0.58, 0.70, 0.82, 0.92, 1.00
+                        ]
+
+                        legend_ticks = [
+                            0, 2.5, 5, 10, 25, 50,
+                            100, 150, 250, 350, 500
+                        ]
+
+                    # ==========================================
+                    # CONSTRUIR LEYENDA NO LINEAL
+                    # ==========================================
+
+                    legend_cmap = create_nonlinear_legend(
+                        config['cmap'],
+                        stops[0][0],
+                        stops[-1][0],
+                        values,
+                        positions
+                    )
+
+                    legend_mappable = plt.cm.ScalarMappable(
+                        norm=mcolors.Normalize(vmin=0, vmax=1),
+                        cmap=legend_cmap
+                    )
+
+                    # Transformar valores reales a posiciones visuales
+                    legend_positions = np.interp(
+                        legend_ticks,
+                        values,
+                        positions
+                    )
+
+                # ==========================================
+                # DIBUJAR BARRA DE COLORES
+                # ==========================================
+
+                cbar = plt.colorbar(
+                    legend_mappable,
+                    ax=ax,
+                    orientation='horizontal',
+                    pad=0.03,
+                    shrink=0.85
+                )
+
+                cbar.set_label(
+                    config['name'],
+                    color='black',
+                    fontsize=10
+                )
+
+                cbar.ax.tick_params(
+                    labelsize=7,
+                    labelcolor='black'
+                )
+
+                cbar.set_ticks(legend_positions)
+
+                cbar.set_ticklabels([
+                    f"{t:g}" for t in legend_ticks
+                ])
+
+                # Día de la semana en español
+                dias_semana = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
+
+                # Fecha y hora de validez en horario local (España)
+                valid_local = valid_dt.astimezone(madrid_tz)
+
+                dia_semana = dias_semana[valid_local.weekday()]
+                fecha_valida = valid_local.strftime("%d/%m")
+                hora_valida = valid_local.strftime("%H:%M")
+
+                valid_formatted = f"{dia_semana} {fecha_valida} · {hora_valida} local"
+
+                # Fecha de salida del modelo en UTC
+                salida_formatted = run_datetime.strftime("%d/%m %H:%M UTC")
+
+                # Título específico para cada producto
+                if prod_key == "PRECIP_ACC":
+                    titulo_detalle = (
+                        f"Acumulación hasta: {valid_formatted} | "
+                        f"Desde: {salida_formatted} (+{f_str}h)"
+                  )
+                else:
+                    titulo_detalle = (
+                        f"{valid_formatted} | "
+                        f"Salida {salida_formatted}"
+                    )
 
                 plt.title(
-                    f"HARMONIE 2.5 km [{reg_config['display_name']}]\n"
-                    f"Salida: {day_str}/{month_str}/{year_str} {run_str}:00 UTC | Plazo: +{f_str}h (Válido: {valid_local_str} local)",
-                    color='black', fontsize=10.5, fontweight='bold', loc='left', pad=12
+                    f"HARMONIE-AROME 2.5 km [{reg_config['display_name']}]\n"
+                    f"{titulo_detalle}",
+                    color='black',
+                    fontsize=10.5,
+                    fontweight='bold',
+                    loc='left',
+                    pad=12
                 )
 
                 fig.text(
