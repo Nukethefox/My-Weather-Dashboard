@@ -258,7 +258,7 @@ AIRPORTS_MEDITERRANEO = {
 DOWNLOAD_URL = "https://www.aemet.es/es/api-eltiempo/modelos/download/harmonie/PB"
 WIND_DIR_SUFFIX = 'direcc_viento_33'
 GRID_STEP = 0.025   # resolución del ráster en grados
-MAX_STEP = 2       # alcance del modelo en horas
+MAX_STEP = 48       # alcance del modelo en horas
 
 output_dir = "HARMONIE"
 os.makedirs(output_dir, exist_ok=True)
