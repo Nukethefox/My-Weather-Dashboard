@@ -59,29 +59,23 @@
         <span id="airport-status-message"></span>
         <button id="airport-retry-btn" type="button">Reintentar</button>
       </div>
-      <p class="realtime-map-keyboard-help" style="text-align: center;">Es normal que las imagenes de satélite tarden un poco en cargar. <br>Para el radar y el satélite, usa [←][→] para retroceder/avanzar 10 minutos, y [Espacio] para reproducir/pausar.</p>
       <div id="radar-map"></div>
       <div class="realtime-map-legend" aria-label="Leyenda de intensidad de lluvia">
         <div class="realtime-map-legend-title">Reflectividad del radar <span>(transiciones de color en dBZ)</span></div>
         <div class="realtime-map-legend-ranges">
-          <div class="realtime-map-legend-row"><span class="realtime-map-legend-swatch legend-ice-blue"></span><span>Celeste: 0 dBZ (0 mm/h)</span></div>
-          <div class="realtime-map-legend-row"><span class="realtime-map-legend-swatch legend-light-blue"></span><span>Azul claro: 25,8 dBZ (1.5 mm/h)</span></div>
-          <div class="realtime-map-legend-row"><span class="realtime-map-legend-swatch legend-blue"></span><span>Azul: 30,6 dBZ (3 mm/h)</span></div>
-          <div class="realtime-map-legend-row"><span class="realtime-map-legend-swatch legend-green"></span><span>Verde: 34,2 dBZ (5 mm/h)</span></div>
-          <div class="realtime-map-legend-row"><span class="realtime-map-legend-swatch legend-yellow"></span><span>Amarillo: 37,5 dBZ (8 mm/h)</span></div>
-          <div class="realtime-map-legend-row"><span class="realtime-map-legend-swatch legend-red"></span><span>Rojo: 41,8 dBZ (15 mm/h)</span></div>
-          <div class="realtime-map-legend-row"><span class="realtime-map-legend-swatch legend-dark-red"></span><span>Rojo oscuro: 46,6 dBZ (30 mm/h)</span></div>
-          <div class="realtime-map-legend-row"><span class="realtime-map-legend-swatch legend-pink"></span><span>Rosa: 51,5 dBZ (60 mm/h)</span></div>
-          <div class="realtime-map-legend-row"><span class="realtime-map-legend-swatch legend-white"></span><span>Blanco: +68 dBZ (+648 mm/h)</span></div>
+          <div class="realtime-map-legend-row"><span class="realtime-map-legend-swatch legend-light-blue"></span><span>Azul claro: 15 dBZ (0.3 mm/h)</span></div>
+          <div class="realtime-map-legend-row"><span class="realtime-map-legend-swatch legend-blue"></span><span>Azul: 27,5 dBZ (1.5 mm/h)</span></div>
+          <div class="realtime-map-legend-row"><span class="realtime-map-legend-swatch legend-green"></span><span>Verde: 32,5 dBZ (3 mm/h)</span></div>
+          <div class="realtime-map-legend-row"><span class="realtime-map-legend-swatch legend-yellow"></span><span>Amarillo: 40,75 dBZ (12 mm/h)</span></div>
+          <div class="realtime-map-legend-row"><span class="realtime-map-legend-swatch legend-red"></span><span>Rojo: 45,3 dBZ (23 mm/h)</span></div>
+          <div class="realtime-map-legend-row"><span class="realtime-map-legend-swatch legend-pink"></span><span>Rosa: 50,2 dBZ (48 mm/h)</span></div>
+          <div class="realtime-map-legend-row"><span class="realtime-map-legend-swatch legend-white"></span><span>Blanco: +55 dBZ (+100 mm/h)</span></div>
         </div>
+        <p class="realtime-map-keyboard-help" style="text-align: center;">Para el radar y el satélite, usa [←][→] para retroceder/avanzar 10 minutos, y [Espacio] para reproducir/pausar.<br><br>*Es normal que las imágenes de satélite tarden un poco en cargar.<br>*Es probable que los METAR y estaciones de AEMET no estén disponibles cuando hay partido de La Liga.</p>
       </div>
     </div>
   </section>
 </section>
-
-
-
-
 
   <main class="content-container-2">
     <section class="obs-section">
@@ -163,7 +157,7 @@
   </section>
 </section>
   <footer class="main-footer">
-    <p>Datos de <a href="https://www.meteociel.fr/index.php?region=sp" target="_blank" rel="noopener">Meteociel</a>, <a href="https://www.blitzortung.org/es/live_lightning_maps.php?map=10" target="_blank" rel="noopener">Blitzortung.org</a>, <a href="https://aviationweather.gov/" target="_blank" rel="noopener">Aviation Weather</a> y <a href="https://www.rainviewer.com/api/weather-maps-api.html" target="_blank" rel="noopener">RainViewer</a>.<br> Página web creada sin ánimo de lucro. <a href="https://linktr.ee/andreubusom" target="_blank">Linktree</a>. <a href="https://x.com/AndreuBusom" target="_blank">Twitter</a>. Código abierto en <a href="https://github.com/Nukethefox/My-Weather-Dashboard" target="_blank">mi GitHub</a>.</p>
+    <p>Datos de <a href="https://www.aemet.es/es/eltiempo/observacion/ultimosdatos" target="_blank">AEMET</a>, <a href="https://www.meteociel.fr/index.php?region=sp" target="_blank" rel="noopener">Meteociel</a>, <a href="https://www.blitzortung.org/es/live_lightning_maps.php?map=10" target="_blank" rel="noopener">Blitzortung.org</a>, <a href="https://aviationweather.gov/" target="_blank" rel="noopener">Aviation Weather</a>, <a href="https://view.eumetsat.int/" target="_blank">EUMETSAT</a> y <a href="https://www.rainviewer.com/api/weather-maps-api.html" target="_blank" rel="noopener">RainViewer</a>.<br> Página web creada sin ánimo de lucro. <a href="https://linktr.ee/andreubusom" target="_blank">Linktree</a>. <a href="https://x.com/AndreuBusom" target="_blank">Twitter</a>. Código abierto en <a href="https://github.com/Nukethefox/My-Weather-Dashboard" target="_blank">mi GitHub</a>.</p>
   </footer>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="script_index.js"></script>
