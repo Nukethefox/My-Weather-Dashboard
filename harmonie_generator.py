@@ -923,8 +923,8 @@ for valid_dt in valid_times:
                 )
 
                 fig.text(
-                    0.98, 0.02, "© Andreu Busom",
-                    color='white', fontsize=11, alpha=0.9,
+                    0.98, 0.02, "Fuente: AEMET - Elaboración: Andreu Busom",
+                    color='white', fontsize=10, alpha=1,
                     ha='right', va='bottom', transform=ax.transAxes,
                     fontweight='bold',
                     path_effects=[path_effects.withStroke(linewidth=2, foreground='black')]
