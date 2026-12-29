@@ -17,6 +17,9 @@ import numpy as np
 from scipy.ndimage import median_filter, gaussian_filter, maximum_filter
 from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
+from cartopy.io import shapereader
+from shapely.prepared import prep
+from shapely.geometry import Point
 import time
 
 # ==========================================
@@ -221,11 +224,12 @@ AIRPORTS = {
 
     'LEMD': (40.495, -3.561),
     'LESA': (40.951, -5.501),
-    'Puente': (40.489407, -5.526178),
+    'PuenteCongosto': (40.489407, -5.526178),
     'CiudadReal': (38.98395, -3.929968),
     'Mulhacen': (37.053333, -3.311389),
     'Aneto': (42.631111, 0.656667),
     'VallNuria': (42.397071, 2.153502),
+    'Soria': (41.764223, -2.464277),
     'LEVD': (41.706, -4.851),
     'LELN': (42.59, -5.64),
     'LEBG': (42.357607, -3.616997),
@@ -254,8 +258,64 @@ AIRPORTS = {
 
 # Exclusivos de la región Mediterráneo
 AIRPORTS_MEDITERRANEO = {
-    
+    'Figueres': (42.266631, 2.963843),
+    'Vic': (41.930202, 2.254594),
+    'LEIG': (41.579018, 1.617346),
+    'Tremp': (42.166978, 0.895014),
+    'Amposta': (40.707991, 0.582764),
+    'Solsona': (41.994576, 1.518404),
+    'Tarrega': (41.652055, 1.138622),
+    'PalamosStAntoni': (41.849125, 3.103206)
 }
+
+# ==========================================
+# ETIQUETAS DE ALTITUD EN MONTAÑA
+# ==========================================
+
+MOUNTAIN_LABELS = {
+    'Aneto': '▲ 3404m',
+    'Mulhacen': '▲ 3478m'
+}
+
+# ==========================================
+# MÁSCARA GEOGRÁFICA PARA EXTREMOS TÉRMICOS
+# ==========================================
+
+def create_land_mask(lons, lats, reg_key):
+
+    # Países permitidos según región
+    if reg_key == 'iberia':
+        allowed_countries = {'Spain', 'Portugal', 'Andorra'}
+    else:
+        allowed_countries = {'Spain'}
+
+    # Polígonos nacionales de Natural Earth
+    shp_path = shapereader.natural_earth(
+        resolution='10m',
+        category='cultural',
+        name='admin_0_countries'
+    )
+
+    reader = shapereader.Reader(shp_path)
+
+    geometries = []
+
+    for record in reader.records():
+        if record.attributes.get('ADMIN') in allowed_countries:
+            geometries.append(prep(record.geometry))
+
+    # Crear máscara sobre la rejilla
+    mask = np.zeros((len(lats), len(lons)), dtype=bool)
+
+    for iy, lat in enumerate(lats):
+        for ix, lon in enumerate(lons):
+
+            point = Point(lon, lat)
+
+            if any(geom.covers(point) for geom in geometries):
+                mask[iy, ix] = True
+
+    return mask
 
 # ==========================================
 # 3. DESCARGA DE DATOS (AEMET) Y LECTURA DE GEOTIFF
@@ -438,6 +498,7 @@ madrid_tz = ZoneInfo("Europe/Madrid")
 
 cumulative_precip = None   # mm acumulados (rejilla completa)
 precip_chain_ok = True     # se rompe si falta alguna hora de precipitación
+land_mask_cache = {}
 
 for valid_dt in valid_times:
     f_hour = int((valid_dt - run_datetime).total_seconds() // 3600)
@@ -675,26 +736,10 @@ for valid_dt in valid_times:
                         lons_sub, lats_sub, data_sub,
                         levels=[0],
                         colors='black',
-                        linewidths=0.9,
+                        linewidths=0.75,
                         transform=ccrs.PlateCarree(),
                         alpha=1.0
                     )
-
-                    zero_labels = ax.clabel(
-                        zero_contour,
-                        inline=True,
-                        fontsize=8,
-                        fmt={0: '0°'},
-                        colors='black'
-                    )
-
-                    for txt in zero_labels:
-                        txt.set_path_effects([
-                            path_effects.withStroke(
-                                linewidth=2.5,
-                                foreground='white'
-                            )
-                        ])
 
                     # ==========================================
                     # ETIQUETAS DE ISOTERMAS
@@ -750,6 +795,120 @@ for valid_dt in valid_times:
                                 foreground='white'
                             )
                         ])
+
+                        # ==========================================
+                        # ETIQUETAS DE ALTITUD EN MONTAÑA
+                        # ==========================================
+
+                        if icao in MOUNTAIN_LABELS:
+
+                            altitude_txt = ax.annotate(
+                                MOUNTAIN_LABELS[icao],
+                                xy=(lon, lat),
+                                xycoords=ccrs.PlateCarree()._as_mpl_transform(ax),
+                                xytext=(0, -9),
+                                textcoords='offset points',
+                                fontsize=6,
+                                fontweight='normal',
+                                color='black',
+                                ha='center',
+                                va='top',
+                                zorder=27
+                            )
+
+                            altitude_txt.set_path_effects([
+                                path_effects.withStroke(
+                                    linewidth=1.5,
+                                    foreground='white'
+                                )
+                            ])
+
+                    # ==========================================
+                    # TEMPERATURAS MÍNIMA Y MÁXIMA DEL MAPA
+                    # ==========================================
+
+                    # Seleccionar únicamente las celdas visibles
+                    visible_lon = (
+                        (lons_sub >= extent[0]) &
+                        (lons_sub <= extent[1])
+                    )
+
+                    visible_lat = (
+                        (lats_sub >= extent[2]) &
+                        (lats_sub <= extent[3])
+                    )
+
+                    visible_data = data_sub[np.ix_(visible_lat, visible_lon)]
+                    visible_lons = lons_sub[visible_lon]
+                    visible_lats = lats_sub[visible_lat]
+
+                    # Aplicar máscara terrestre según la región
+                    if reg_key not in land_mask_cache:
+                        land_mask_cache[reg_key] = create_land_mask(
+                            visible_lons,
+                            visible_lats,
+                            reg_key
+                        )
+
+                    land_mask = land_mask_cache[reg_key]
+
+                    # Excluir mar y territorios no permitidos
+                    visible_data = np.where(
+                        land_mask,
+                        visible_data,
+                        np.nan
+                    )
+
+                    # Ignorar valores no válidos
+                    if visible_data.size > 0 and np.isfinite(visible_data).any():
+
+                        # Localizar mínimo y máximo absolutos
+                        min_idx = np.unravel_index(
+                            np.nanargmin(visible_data),
+                            visible_data.shape
+                        )
+
+                        max_idx = np.unravel_index(
+                            np.nanargmax(visible_data),
+                            visible_data.shape
+                        )
+
+                        extremes = [
+                            ('min', min_idx),
+                            ('max', max_idx)
+                        ]
+
+                        for extreme_type, (iy, ix) in extremes:
+
+                            lon_ext = visible_lons[ix]
+                            lat_ext = visible_lats[iy]
+                            temp_ext = visible_data[iy, ix]
+
+                            # Marcador según el tipo de extremo
+                            if extreme_type == 'min':
+                                symbol = 'MIN'
+                            else:
+                                symbol = 'MAX'
+
+                            txt = ax.text(
+                                lon_ext,
+                                lat_ext,
+                                f"{symbol} {temp_ext:.0f}°",
+                                transform=ccrs.PlateCarree(),
+                                fontsize=9,
+                                fontweight='bold',
+                                color='black',
+                                ha='center',
+                                va='center',
+                                zorder=30
+                            )
+
+                            txt.set_path_effects([
+                                path_effects.withStroke(
+                                    linewidth=2.5,
+                                    foreground='white'
+                                )
+                            ])
 
                 # ==========================================
                 # LEYENDAS PERSONALIZADAS
