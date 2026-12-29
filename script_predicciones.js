@@ -2785,7 +2785,12 @@ function renderMeteogram(data) {
       return { emoji: '❔', label: 'Datos insuficientes de nubosidad o lluvia' };
     }
 
-    if (half.rainyModels / half.rainModels >= 0.3 && half.rainAmount >= 0.5) {
+    const rainRatio = half.rainyModels / half.rainModels;
+    const hasRain =
+      (rainRatio >= 0.3 && half.rainAmount >= 0.5) ||
+      (rainRatio >= 0.7 && half.rainAmount >= 0.1);
+
+    if (hasRain) {      
       return half.cloud < 70
         ? { emoji: '🌦️', label: 'Precipitación con claros' }
         : { emoji: '🌧️', label: 'Precipitación con nubosidad' };
