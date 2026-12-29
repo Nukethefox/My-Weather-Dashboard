@@ -2484,9 +2484,13 @@ function renderMeteogram(data) {
     if (variable === 'rain') {
       modelValues = COMPARE_MODELS.map(model => 
         hourly.time.map((_, idx) => {
-          const rain = hourly[`rain_${model.key}`]?.[idx] ?? 0;
-          const showers = hourly[`showers_${model.key}`]?.[idx] ?? 0;
-          return Number.isFinite(rain) && Number.isFinite(showers) ? rain + showers : null;
+          const rain = hourly[`rain_${model.key}`]?.[idx];
+          const showers = hourly[`showers_${model.key}`]?.[idx];
+          if (!Number.isFinite(rain) && !Number.isFinite(showers)) {
+            return null;
+          }
+          return (Number.isFinite(rain) ? rain : 0) +
+            (Number.isFinite(showers) ? showers : 0);
         })
       );
     } else if (variable === 'snow_depth') {
@@ -2609,11 +2613,15 @@ function renderMeteogram(data) {
     if (variable === 'rain') {
       return average(COMPARE_MODELS
         .map(({ key }) => {
-          const rain = hourly[`rain_${key}`]?.[index] ?? 0;
-          const showers = hourly[`showers_${key}`]?.[index] ?? 0;
-          return Number.isFinite(rain) && Number.isFinite(showers) ? rain + showers : NaN;
+          const rain = hourly[`rain_${key}`]?.[index];
+          const showers = hourly[`showers_${key}`]?.[index];
+          if (!Number.isFinite(rain) && !Number.isFinite(showers)) {
+            return NaN;
+          }
+          return (Number.isFinite(rain) ? rain : 0) +
+            (Number.isFinite(showers) ? showers : 0);
         })
-        .filter(Number.isFinite));
+                     .filter(Number.isFinite));
     }
     return average(COMPARE_MODELS
       .map(({ key }) => hourly[`${variable}_${key}`]?.[index])
@@ -2650,49 +2658,77 @@ function renderMeteogram(data) {
     const visibilities = [];
     const snowfalls = [];
     const snowDepths = [];
+    let snowfallModels = 0;
+    let snowyModels = 0;
     const thunderstormCodes = new Set([95, 96, 99, 97]);
     const thunderstormModels = [];
-    
     const peak = variable => {
       let result = null;
-      for (const index of indices) {
-        const time = hourly.time[index];
-        if (Date.parse(`${time}:00Z`) - offsetMs <= now) continue;
-        const value = hourlyModelMean(hourly, variable, index);
-        if (Number.isFinite(value) && (!result || value > result.value)) {
-          result = { value, time: time.slice(11, 16) };
+        for (const index of indices) {
+            const time = hourly.time[index];
+            const value = hourlyModelMean(hourly, variable, index);
+            if (
+                Number.isFinite(value) &&
+                (result === null || value > result.value)
+            ) {
+                result = {
+                    value,
+                    time: time.slice(11, 16)
+                };
+            }
         }
-      }
-      return result;
+        return result;
     };
 
     COMPARE_MODELS.forEach(({ key }) => {
       const values = variable => indices.map(index => hourly[`${variable}_${key}`]?.[index]);
+      
       const rain = values('rain');
       const showers = values('showers');
       const rainTotal = rain.map((r, i) => {
-        const rainVal = r ?? 0;
-        const showersVal = showers[i] ?? 0;
-        return rainVal + showersVal;
+        const rainValid = Number.isFinite(r);
+        const showersValid = Number.isFinite(showers[i]);
+        if (!rainValid && !showersValid) {
+          return null;
+        }
+        return (rainValid ? r : 0) +
+          (showersValid ? showers[i] : 0);
       });
-      if (rainTotal.length && rainTotal.every(Number.isFinite)) {
-        rainTotals.push(rainTotal.reduce((sum, value) => sum + value, 0));
+      if (
+        rainTotal.length > 0 &&
+        rainTotal.every(Number.isFinite)
+      ) {
+        rainTotals.push(
+          rainTotal.reduce((sum, value) => sum + value, 0)
+        );
       }
       const wind = values('wind_speed_10m').filter(Number.isFinite);
       const gust = values('wind_gusts_10m').filter(Number.isFinite);
       const direction = values('wind_direction_10m').filter(Number.isFinite);
       const cloud = values('cloud_cover').filter(Number.isFinite);
       const visibility = values('visibility').filter(Number.isFinite);
-      const snowfall = values('snowfall').filter(Number.isFinite);
+      const snowfallValues = values('snowfall');
+      if (
+        snowfallValues.length > 0 &&
+        snowfallValues.every(Number.isFinite)
+      ) {
+        snowfallModels++;
+        const totalSnowfall = snowfallValues.reduce(
+          (sum, value) => sum + value, 0);
+        if (totalSnowfall > 0) {
+          snowyModels++;
+        }
+      }
       const snowDepth = values('snow_depth').filter(Number.isFinite);
       
       if (wind.length) winds.push(average(wind));
       if (gust.length) gusts.push(average(gust));
       if (cloud.length) clouds.push(average(cloud));
       if (visibility.length) visibilities.push(average(visibility));
-      if (snowfall.length) snowfalls.push(snowfall.reduce((sum, value) => sum + value, 0));
-      if (endHourIndex !== -1 && hourly[`snow_depth_${key}`]?.[endHourIndex] !== undefined) {
-        snowDepths.push(hourly[`snow_depth_${key}`][endHourIndex]);
+      if (snowfallValues.length > 0 && snowfallValues.every(Number.isFinite)) {snowfalls.push(snowfallValues.reduce((sum, value) => sum + value, 0));}
+      const endSnowDepth = endHourIndex !== -1 ? hourly[`snow_depth_${key}`]?.[endHourIndex]: null;
+      if (Number.isFinite(endSnowDepth)) {
+        snowDepths.push(endSnowDepth);
       } else if (snowDepth.length) {
         snowDepths.push(snowDepth[snowDepth.length - 1]);
       }
@@ -2709,18 +2745,20 @@ function renderMeteogram(data) {
     });
 
     const rainHourlyPeak = indices.reduce((peak, index) => {
-      const hourlyValues = COMPARE_MODELS.map(({ key }) => {
+      const rainyValues = COMPARE_MODELS.map(({ key }) => {
         const rain = hourly[`rain_${key}`]?.[index];
         const showers = hourly[`showers_${key}`]?.[index];
         if (!Number.isFinite(rain) && !Number.isFinite(showers)) {
           return null;
         }
         return (Number.isFinite(rain) ? rain : 0) +
-        (Number.isFinite(showers) ? showers : 0);
-      }).filter(Number.isFinite);
-      if (!hourlyValues.length) return peak;
-      const mean = average(hourlyValues);
-      if (!peak || mean > peak.value) {
+          (Number.isFinite(showers) ? showers : 0);
+      }).filter(value => Number.isFinite(value) && value > 0);
+      if (!rainyValues.length) {
+        return peak;
+      }
+      const mean = average(rainyValues);
+      if (peak === null || mean > peak.value) {
         return {
           value: mean,
           time: hourly.time[index].slice(11, 16)
@@ -2748,12 +2786,20 @@ function renderMeteogram(data) {
       const visibility = values('visibility');
       return { value: visibility.length ? average(visibility) : null, time: time.slice(11, 16) };
     });
-    const visibility_min = visibilityWithHour.length && visibilityWithHour.some(v => v.value !== null)
-      ? visibilityWithHour.reduce((min, current) => (current.value !== null && (!min.value || current.value < min.value)) ? current : min)
-      : null;
+    const visibility_min = visibilityWithHour.reduce((min, current) => {
+      if (!Number.isFinite(current.value)) {
+        return min;
+      }
+      if (min === null || current.value < min.value) {
+        return current;
+      }
+      return min;
+    }, null);
     
     const snowfall_avg = snowfalls.length > 0 ? average(snowfalls) : null;
-    const hasSnowfall = snowfalls.some(sf => sf > 0.1);
+    const snowfallRatio = snowfallModels > 0
+      ? snowyModels / snowfallModels: 0;
+    const hasSnowfall = snowfallRatio >= 0.3;
     const snow_depth_avg = snowDepths.length > 0 ? average(snowDepths) : null;
     const snowfallPeak = peak('snowfall');
     
@@ -2773,6 +2819,9 @@ function renderMeteogram(data) {
       visibility_min: visibility_min,
       snowfall_avg: snowfall_avg,
       hasSnowfall: hasSnowfall,
+      snowfallModels: snowfallModels,
+      snowyModels: snowyModels,
+      snowfallPercent: snowfallModels > 0 ? Math.round(100 * snowyModels / snowfallModels) : null,
       snow_depth_avg: snow_depth_avg,
       snowfallPeak: snowfallPeak,
       thunderstormPercent: thunderstormPercent >= 5 ? thunderstormPercent : 0,
@@ -2786,9 +2835,7 @@ function renderMeteogram(data) {
     }
 
     const rainRatio = half.rainyModels / half.rainModels;
-    const hasRain =
-      (rainRatio >= 0.3 && half.rainAmount >= 0.5) ||
-      (rainRatio >= 0.7 && half.rainAmount >= 0.1);
+    const hasRain = rainRatio >= 0.3;
 
     if (hasRain) {      
       return half.cloud < 70
@@ -2848,7 +2895,7 @@ function renderMeteogram(data) {
         const rainPeakClass = half.rainHourlyPeak?.value >= RAIN_PEAK_ALERT? 'rain-alert': half.rainHourlyPeak?.value >= RAIN_PEAK_WARNING? 'rain-warning': '';
         const rainAmountText = `<span class="${rainAmountClass}">${format(half.rainAmount, 'mm en 8h')}</span>`;
         const rainPeakText = half.rainHourlyPeak?.value >= 0.05? ` (<span class="${rainPeakClass}">${format(half.rainHourlyPeak.value, 'mm/h')}</span>, ${half.rainHourlyPeak.time})`: '';
-        const rain = half.rainPercent === null? '—': `${half.rainPercent}% · ${rainAmountText}${rainPeakText}`;
+        const rain = half.rainPercent === null? '—': `${half.rainPercent}% de consenso · ${rainAmountText}${rainPeakText}`;
         const rainCount = half.rainModels
           ? `indicada por ${half.rainyModels} de ${half.rainModels} modelos`
           : 'Sin datos de lluvia';
