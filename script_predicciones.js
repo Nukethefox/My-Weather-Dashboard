@@ -1878,7 +1878,7 @@ async function fetchMeteogramForCoords(latitude, longitude, locationName = '') {
 
   try {
 const [modelName, extraParams] = modelParam.split('&');
-    let url = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset&hourly=temperature_2m,dew_point_2m,apparent_temperature,rain,showers,relative_humidity_2m,visibility,snowfall,snow_depth,wind_speed_10m,wind_direction_10m,wind_gusts_10m,temperature_850hPa,cloud_cover,weather_code&models=${modelName}&cell_selection=nearest&timezone=auto`;
+    let url = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset&hourly=uv_index,temperature_2m,dew_point_2m,apparent_temperature,rain,showers,relative_humidity_2m,visibility,snowfall,snow_depth,wind_speed_10m,wind_direction_10m,wind_gusts_10m,temperature_850hPa,cloud_cover,weather_code&models=${modelName}&cell_selection=nearest&timezone=auto`;
     if (extraParams) url += `&${extraParams}`;
 
     const weatherRes = await fetch(url);
@@ -2340,6 +2340,7 @@ function renderMeteogram(data) {
     { label: 'ºC a 850 hPa', values: hourly.temperature_850hPa.map(v => formatValue(v, '°')) },
     { label: 'ºC punto de rocío', values: hourly.dew_point_2m.map(v => formatValue(v, '°')) },
     { label: '% Humedad', values: hourly.relative_humidity_2m.map(v => formatValue(v, '%')) },
+    { label: 'Índice UV', values: hourly.time.map((_, idx) => {const uv = hourly.uv_index?.[idx]; return Number.isFinite(uv) ? uv.toFixed(1) : '--';}) },
     { label: 'Dirección media del viento', values: hourly.wind_direction_10m.map(v => v == null ? '--' : `${v}° ${getWindArrow(v)}`) },
     { label: 'Velocidad media del viento', values: hourly.wind_speed_10m.map(v => formatValue(v, ' km/h')) },
     { label: 'Ráfagas de viento medias', values: hourly.wind_gusts_10m.map(v => formatValue(v, ' km/h')) },
@@ -2518,6 +2519,7 @@ function renderMeteogram(data) {
       temperature_2m: 'Temperatura 2m (°C)',
       apparent_temperature: 'Sensación térmica (°C)',
       temperature_850hPa: 'Temperatura 850hpa (°C)',
+      uv_index: 'Índice UV',
       dew_point_2m: 'Punto de rocío (°C)',
       relative_humidity_2m: '% Humedad relativa',
       wind_speed_10m: 'Viento (km/h)',
@@ -2579,6 +2581,7 @@ function renderMeteogram(data) {
             ticks: { color: '#cbd5e1' },
             grid: { color: 'rgba(255, 255, 255, 0.1)' },
             ...(variable === 'rain' ? { beginAtZero: true } : {}),
+            ...(variable === 'uv_index' ? { beginAtZero: true } : {}),
             ...(variable === 'snowfall' ? { beginAtZero: true } : {}),
             ...(variable === 'snow_depth' ? { beginAtZero: true } : {}),
             ...(variable === 'relative_humidity_2m' ? { min: 0, max: 100 } : {}),
@@ -2802,6 +2805,7 @@ function renderMeteogram(data) {
     const hasSnowfall = snowfallRatio >= 0.3;
     const snow_depth_avg = snowDepths.length > 0 ? average(snowDepths) : null;
     const snowfallPeak = peak('snowfall');
+    const uvPeak = peak('uv_index');
     
     return {
       rainPercent: rainTotals.length ? Math.round(100 * rainyModels.length / rainTotals.length) : null,
@@ -2824,6 +2828,7 @@ function renderMeteogram(data) {
       snowfallPercent: snowfallModels > 0 ? Math.round(100 * snowyModels / snowfallModels) : null,
       snow_depth_avg: snow_depth_avg,
       snowfallPeak: snowfallPeak,
+      uvPeak: uvPeak,
       thunderstormPercent: thunderstormPercent >= 5 ? thunderstormPercent : 0,
       thunderstormModels: thunderstormModels.length
     };
@@ -2909,6 +2914,9 @@ function renderMeteogram(data) {
         const snowfallPeakStr = half.snowfallPeak ? `(${half.snowfallPeak.value.toFixed(1)} cm, ${half.snowfallPeak.time})` : '';
         const snowfallLine = half.hasSnowfall ? `<div>Nieve nueva: <strong>${half.snowfall_avg.toFixed(1)} cm en 8h</strong> ${snowfallPeakStr}</div>` : '';
         const snowDepthLine = half.snow_depth_avg !== null && half.snow_depth_avg > 0.01 ? `<div>Profundidad de nieve: <strong>${(half.snow_depth_avg * 100).toFixed(1)} cm</strong></div>` : '';
+        const uvValue = half.uvPeak?.value;
+        const uvClass = Number.isFinite(uvValue) && uvValue > 8 ? 'uv-alert' : '';
+        const uvLine = Number.isFinite(uvValue) && uvValue > 6 ? `<div>Índice UV: <strong class="${uvClass}">${uvValue.toFixed(1)}</strong> (${half.uvPeak.time})</div>` : '';
         return `<div class="summary-half">
           <div>
             <div class="wind-half-label">${periods[index].replace('–', ':00–')}:00</div>
@@ -2916,6 +2924,7 @@ function renderMeteogram(data) {
             <div class="summary-coverage">${rainCount}</div>
             ${thunderstormLine}
             <div>Nubosidad: <strong>${format(half.cloud, '%')}</strong></div>
+            ${uvLine}
             <div>Visibilidad: <strong>${visibility}</strong>${visibility_min}</div>
             <div>Viento: <strong>${half.direction} ${format(half.wind, 'km/h')}</strong> ${formatPeak(half.windPeak)}</div>
             <div>Rachas: <strong>${format(half.gust, 'km/h')}</strong> ${formatPeak(half.gustPeak)}</div>
@@ -2945,7 +2954,7 @@ function renderMeteogram(data) {
     const request = ++summaryRequest;
     fourDaySummaryContainer.textContent = 'Cargando resumen de 4 días...';
     const modelKeys = COMPARE_MODELS.map(model => model.key).join(',');
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_min,temperature_2m_max&hourly=rain,showers,relative_humidity_2m,visibility,snowfall,snow_depth,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,weather_code&models=${modelKeys}&timezone=auto&forecast_days=4`;
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_min,temperature_2m_max&hourly=uv_index,rain,showers,relative_humidity_2m,visibility,snowfall,snow_depth,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,weather_code&models=${modelKeys}&timezone=auto&forecast_days=4`;
     try {
       const res = await fetch(url);
       const data = await res.json();
