@@ -996,15 +996,13 @@ tr.row-extra td.sticky-col {
 }
 
 .uv-alert {
-    color: #f87171;
+    color: #ffffff;
     font-weight: 700;
-    background: rgba(239, 68, 68, 0.15);
+    background: #ff0000;
     border: 1px solid rgba(239, 68, 68, 0.35);
     border-radius: 4px;
     padding: 2px 5px;
 }
-
-
 
 .card-footer-container {
   display: flex;
